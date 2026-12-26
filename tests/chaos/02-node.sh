@@ -1,7 +1,7 @@
 title="Stop a node that runs the API (and not the primary database)"; AFTER=${AFTER:-150}
 inject() {
   local primary_node; primary_node=$(kubectl -n "$NS" get pod "$(kubectl -n "$NS" get cluster db -o jsonpath='{.status.currentPrimary}')" -o jsonpath='{.spec.nodeName}')
-  node=$(kubectl -n "$NS" get pods -l app.kubernetes.io/name=api -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' | grep -vx "$primary_node" | head -1)
+  node=$(kubectl -n "$NS" get pods -l app.kubernetes.io/name=api -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' | grep -vx "$primary_node" | grep -v control-plane | head -1)
   local start=$SECONDS; docker stop -t 1 "$node" >/dev/null; log "stopped $node"
   # Capacity is back when 3 ready Pods run outside the stopped node.
   ( while :; do

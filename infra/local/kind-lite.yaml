@@ -1,0 +1,33 @@
+# lite profile: three nodes instead of four. The control plane also runs applications.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: resilient
+nodes:
+  - role: control-plane
+    image: &node kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    kubeadmConfigPatches:
+      # There is only one control plane, so there is nobody to elect. With election on, a slow computer
+      # makes them lose the lease and restart in a loop.
+      - |
+        kind: ClusterConfiguration
+        controllerManager: { extraArgs: [{ name: leader-elect, value: "false" }] }
+        scheduler: { extraArgs: [{ name: leader-elect, value: "false" }] }
+      - |
+        kind: InitConfiguration
+        nodeRegistration: { taints: [] }
+    labels:
+      topology.kubernetes.io/zone: zone-a
+      # Tools that measure the experiments live here, so that stopping a worker does not
+      # also stop the measurement.
+      platform/tools: "true"
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 8080, listenAddress: 127.0.0.1 }  # API through Envoy Gateway
+      - { containerPort: 30030, hostPort: 3000, listenAddress: 127.0.0.1 }  # Grafana
+      - { containerPort: 30090, hostPort: 9090, listenAddress: 127.0.0.1 }  # Prometheus
+      - { containerPort: 30418, hostPort: 9418, listenAddress: 127.0.0.1 }  # local Git server
+  - role: worker
+    image: *node
+    labels: { topology.kubernetes.io/zone: zone-b }
+  - role: worker
+    image: *node
+    labels: { topology.kubernetes.io/zone: zone-c }
