@@ -51,7 +51,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 35
-      securityContext: { runAsNonRoot: true }
+      securityContext: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -66,11 +66,12 @@ spec:
       containers:
         - name: api
           image: reservations-api
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
           ports: [{ name: http, containerPort: 8000 }]
           env:
-            - { name: DATABASE_URL, valueFrom: { secretKeyRef: { name: db-app, key: uri } } }
-            - { name: DB_USER, valueFrom: { secretKeyRef: { name: db-app, key: username } } }
-            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: db-app, key: password } } }
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: db-api, key: username } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: db-api, key: password } } }
+            - { name: DATABASE_URL, value: "postgresql://$(DB_USER):$(DB_PASSWORD)@db-rw:5432/reservations" }
             # db-r points to any instance, primary or replica.
             - { name: DATABASE_READ_URL, value: "postgresql://$(DB_USER):$(DB_PASSWORD)@db-r:5432/reservations" }
             - { name: DB_POOL_SIZE, value: "5" }

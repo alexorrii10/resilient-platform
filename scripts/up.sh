@@ -33,6 +33,10 @@ if ! kubectl -n object-storage get secret s3-config >/dev/null 2>&1; then
   printf 'ACCESS_KEY_ID=%s\nSECRET_ACCESS_KEY=%s\n' "$key" "$secret" |
     kubectl -n "$NS" create secret generic s3-credentials --from-env-file=/dev/stdin
 fi
+kubectl -n "$NS" get secret db-api >/dev/null 2>&1 || {
+  printf 'username=api\npassword=%s\n' "$(openssl rand -hex 24)" | kubectl -n "$NS" create secret generic db-api --type=kubernetes.io/basic-auth --from-env-file=/dev/stdin
+  kubectl -n "$NS" label secret db-api cnpg.io/reload=true
+}
 kubectl -n monitoring get secret grafana-admin >/dev/null 2>&1 ||
   printf 'user=admin\npassword=%s\n' "$(openssl rand -hex 12)" | kubectl -n monitoring create secret generic grafana-admin --from-env-file=/dev/stdin
 

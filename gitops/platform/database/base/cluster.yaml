@@ -5,7 +5,15 @@ spec:
   instances: 3
   imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
   bootstrap:
-    initdb: { database: reservations, owner: reservations }
+    initdb:
+      database: reservations
+      owner: reservations
+      # Exists before the first migration, which gives it its permissions (0003_least_privilege.sql).
+      postInitSQL: [CREATE ROLE api LOGIN]
+  # The operator keeps this password equal to the Secret: changing the Secret rotates it.
+  managed:
+    roles:
+      - { name: api, ensure: present, login: true, passwordSecret: { name: db-api } }
   postgresql:
     # Every COMMIT waits until one replica has it on disk. If no replica is left, writes stop:
     # we prefer refusing a reservation to confirming one that could be lost.
