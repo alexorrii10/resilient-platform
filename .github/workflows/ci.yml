@@ -35,11 +35,18 @@ jobs:
       - run: ruff check app tests && ruff format --check app tests
       - run: shellcheck -x -S warning scripts/*.sh tests/chaos/run.sh tests/chaos/verify.sh tests/chaos/07-restore.sh infra/azure/*.sh
       - run: for d in gitops/apps/reservations/* gitops/platform/database/*; do kubectl kustomize "$d" >/dev/null || exit 1; done
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 } # a secret deleted in a later commit is still public
+      - run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --no-banner --redact
   images:
-    needs: [test, lint]
+    needs: [test, lint, secrets]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    permissions: { contents: read, packages: write }
+    permissions: { contents: read, packages: write, id-token: write } # id-token: signs without any key
     strategy:
       matrix: { target: [api, notifier, migrations] }
     steps:
@@ -49,7 +56,13 @@ jobs:
       - if: github.event_name == 'push'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      # Scanned before it is published: critical and already fixed means it does not leave.
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with: { context: app, target: "${{ matrix.target }}", load: true, tags: "scan:${{ matrix.target }}", cache-from: "type=gha,scope=${{ matrix.target }}" }
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: "scan:${{ matrix.target }}", severity: CRITICAL, ignore-unfixed: true, exit-code: "1" }
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: app
           target: ${{ matrix.target }}
@@ -59,6 +72,18 @@ jobs:
           tags: ghcr.io/${{ github.repository_owner }}/reservations-${{ matrix.target }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,scope=${{ matrix.target }},mode=max
+      - if: github.event_name == 'push'
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/reservations-${{ matrix.target }}@${{ steps.build.outputs.digest }}
+          format: cyclonedx-json
+          artifact-name: sbom-${{ matrix.target }}.cdx.json
+      - if: github.event_name == 'push'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # Signs the digest, never the tag: a tag can point to another image tomorrow.
+      - if: github.event_name == 'push'
+        env: { IMAGE: "ghcr.io/${{ github.repository_owner }}/reservations-${{ matrix.target }}@${{ steps.build.outputs.digest }}" }
+        run: cosign sign --yes "$IMAGE"
   # Proposes the new version instead of applying it: Git stays the only way into the cluster.
   propose:
     if: github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'Deploy ')
