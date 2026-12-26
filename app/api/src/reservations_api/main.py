@@ -10,7 +10,6 @@ from typing import Annotated, Literal
 from fastapi import FastAPI, Header, Request, Response
 from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from psycopg_pool import PoolTimeout
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from . import db, service
@@ -22,6 +21,7 @@ from .observability import (
     POOL_SIZE,
     POOL_WAITING,
     REQUESTS,
+    STALE_READS,
     configure_logging,
     request_id_var,
 )
@@ -68,21 +68,20 @@ def error(status: int, code: str, detail: str, **headers: str) -> JSONResponse:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
-    pool = db.create_pool(settings)
+    database = db.Database(settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         configure_logging()
         APP_INFO.labels(settings.version).set(1)
-        # Do not wait for the database: a Pod must be able to start during a failover.
-        await pool.open(wait=False)
+        await database.open()
         log.info("started", extra={"version": settings.version})
         yield
-        await pool.close()
+        await database.close()
         log.info("stopped")
 
     app = FastAPI(title="Reservations API", version=settings.version, lifespan=lifespan)
-    app.state.pool = pool
+    app.state.database = database
 
     @app.middleware("http")
     async def observe(request: Request, call_next):
@@ -140,6 +139,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log.warning("database unavailable", extra={"reason": str(exc)})
         return error(503, "unavailable", "try again shortly", **{"retry-after": "1"})
 
+    async def read_from(response: Response, work):
+        result, stale = await database.read(work)
+        if stale:
+            STALE_READS.inc()
+            response.headers["x-data-source"] = "replica"
+        return result
+
     @app.post("/reservations", status_code=201, response_model=ReservationOut)
     async def create(
         body: ReservationIn,
@@ -153,26 +159,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 conn, **body.model_dump(), key=idempotency_key, body_hash=body_hash
             )
 
-        reservation, created = await db.run(pool, settings, work, repeatable=idempotency_key is not None)
+        reservation, created = await database.write(work, repeatable=idempotency_key is not None)
         if not created:
             response.headers["idempotent-replay"] = "true"
         return reservation
 
     @app.get("/reservations/{reservation_id}", response_model=ReservationOut)
-    async def read(reservation_id: uuid.UUID):
-        return await db.run(
-            pool, settings, lambda c: service.get_reservation(c, reservation_id), repeatable=True
-        )
+    async def read(reservation_id: uuid.UUID, response: Response):
+        return await read_from(response, lambda c: service.get_reservation(c, reservation_id))
 
     @app.delete("/reservations/{reservation_id}", status_code=204)
     async def cancel(reservation_id: uuid.UUID):
-        await db.run(pool, settings, lambda c: service.cancel_reservation(c, reservation_id), repeatable=True)
+        await database.write(lambda c: service.cancel_reservation(c, reservation_id), repeatable=True)
 
     @app.get("/availability", response_model=list[ResourceAvailability])
-    async def availability(business_id: uuid.UUID, day: date):
-        return await db.run(
-            pool, settings, lambda c: service.availability(c, business_id, day), repeatable=True
-        )
+    async def availability(business_id: uuid.UUID, day: date, response: Response):
+        return await read_from(response, lambda c: service.availability(c, business_id, day))
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz():
@@ -181,16 +183,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/readyz", include_in_schema=False)
     async def readyz():
-        try:
-            async with pool.connection(timeout=1) as conn:
-                await conn.execute("SELECT 1")
-        except (PoolTimeout, Exception) as exc:
-            return error(503, "not_ready", type(exc).__name__)
-        return {"status": "ready"}
+        if await database.ready():
+            return {"status": "ready"}
+        return error(503, "not_ready", "the database has not been reached yet")
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics():
-        stats = pool.get_stats()
+        stats = database.primary.get_stats()
         size, idle = stats.get("pool_size", 0), stats.get("pool_available", 0)
         POOL_SIZE.labels("idle").set(idle)
         POOL_SIZE.labels("used").set(size - idle)

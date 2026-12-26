@@ -2,7 +2,7 @@ import asyncio
 import time
 
 import psycopg
-from test_reservations import RESOURCE, body
+from test_reservations import BUSINESS, RESOURCE, body
 
 DEAD_DATABASE = "postgresql://x:x@127.0.0.1:1/x"
 
@@ -60,3 +60,21 @@ async def test_request_id_is_propagated_and_sanitised(client):
     assert ok.headers["x-request-id"] == "abc-123"
     bad = await client.get("/availability", headers={"x-request-id": "a b{}"})
     assert bad.headers["x-request-id"] != "a b{}"
+
+
+async def test_reads_survive_without_the_primary(make_client, database_url):
+    async with make_client(
+        database_url=DEAD_DATABASE, database_read_url=database_url, pool_timeout=0.5
+    ) as client:
+        params = {"business_id": BUSINESS, "day": "2027-03-01"}
+        response = await client.get("/availability", params=params)
+        assert response.status_code == 200
+        assert response.headers["x-data-source"] == "replica"
+        assert (await client.post("/reservations", json=body())).status_code == 503
+
+
+async def test_stays_ready_after_losing_the_database(client):
+    assert (await client.get("/readyz")).status_code == 200
+    database = client._transport.app.state.database
+    await database.primary.close()
+    assert (await client.get("/readyz")).status_code == 200

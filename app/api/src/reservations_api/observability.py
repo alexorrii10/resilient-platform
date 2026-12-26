@@ -18,6 +18,9 @@ LATENCY = Histogram(
 IN_FLIGHT = Gauge("http_requests_in_flight", "Requests being processed")
 POOL_SIZE = Gauge("db_pool_connections", "Connections in the pool", ["state"])
 POOL_WAITING = Gauge("db_pool_requests_waiting", "Requests waiting for a connection")
+STALE_READS = Counter(
+    "reads_from_replica_total", "Reads served by a replica because the primary did not answer"
+)
 APP_INFO = Gauge("app_info", "Running version", ["version"])
 
 _STANDARD = set(vars(logging.makeLogRecord({}))) | {"message", "asctime", "taskName", "color_message"}

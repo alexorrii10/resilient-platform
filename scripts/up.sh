@@ -6,7 +6,7 @@
 
 if ! kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
   log "creating cluster"
-  kind create cluster --config infra/local/kind.yaml --wait 120s
+  kind create cluster --config "${KIND_CONFIG:-infra/local/kind.yaml}" --wait 120s
 fi
 # The default (128) is too low for this many controllers.
 docker exec "$CLUSTER-control-plane" sysctl -qw fs.inotify.max_user_instances=1024

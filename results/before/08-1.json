@@ -1,0 +1,1 @@
+{"experiment": 8, "repetition": 1, "title": "Schema change with two versions running (expand and contract)", "rate_per_second": 10, "requests_after_failure": 607, "failed_requests": 1, "failed_before_injection": 0, "first_error_s": 0, "last_error_s": 0, "read_p95_ms_before": 233, "read_p95_ms_after": 137, "confirmed": 144, "stored": 144, "lost": 0, "unconfirmed": 0}

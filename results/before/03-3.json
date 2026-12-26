@@ -1,0 +1,1 @@
+{"experiment": 3, "repetition": 3, "title": "Delete the primary PostgreSQL instance", "rate_per_second": 10, "requests_after_failure": 885, "failed_requests": 413, "failed_before_injection": 1, "first_error_s": 4, "last_error_s": 65, "read_p95_ms_before": 334, "read_p95_ms_after": 2152, "confirmed": 105, "stored": 108, "lost": 0, "unconfirmed": 3}

@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import random
+import time
 from collections.abc import Awaitable, Callable
 
 import psycopg
@@ -25,14 +26,17 @@ class Unavailable(Exception):
     """The database could not answer in time. The client may retry."""
 
 
-def create_pool(settings: Settings) -> AsyncConnectionPool:
+def create_pool(settings: Settings, url: str) -> AsyncConnectionPool:
     return AsyncConnectionPool(
-        settings.database_url,
+        url,
         min_size=2,
         max_size=settings.pool_size,
         timeout=settings.pool_timeout,
         max_lifetime=600,
-        reconnect_timeout=30,
+        # The pool doubles its wait after each failed attempt. With the default limit (5 minutes) it was
+        # still asleep up to 30 s after the new primary was ready (experiment 3). Giving up early means
+        # that the next request triggers a fresh attempt.
+        reconnect_timeout=3,
         # Detects connections broken by a failover before handing them to a request.
         check=AsyncConnectionPool.check_connection,
         kwargs={
@@ -90,3 +94,64 @@ async def run[T](
                 delay = min(delay * 2, 1.0)
     except TimeoutError as exc:
         raise Unavailable("request timeout") from exc
+
+
+class Database:
+    """The primary for everything and, only while it does not answer, the replicas for reads."""
+
+    RETRY_PRIMARY_AFTER = 2.0
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.primary = create_pool(settings, settings.database_url)
+        self.replicas = (
+            create_pool(settings, settings.database_read_url) if settings.database_read_url else None
+        )
+        self._primary_down_until = 0.0
+        self.connected_once = False
+
+    async def open(self) -> None:
+        # Do not wait for the database: a Pod must be able to start during a failover.
+        await self.primary.open(wait=False)
+        if self.replicas:
+            await self.replicas.open(wait=False)
+
+    async def close(self) -> None:
+        await self.primary.close()
+        if self.replicas:
+            await self.replicas.close()
+
+    async def write[T](
+        self, work: Callable[[psycopg.AsyncConnection], Awaitable[T]], *, repeatable: bool
+    ) -> T:
+        return await run(self.primary, self.settings, work, repeatable=repeatable)
+
+    async def read[T](self, work: Callable[[psycopg.AsyncConnection], Awaitable[T]]) -> tuple[T, bool]:
+        """Returns (result, stale). `stale` means it came from a replica and may be slightly behind."""
+        if self.replicas is None:
+            return await run(self.primary, self.settings, work, repeatable=True), False
+        if time.monotonic() >= self._primary_down_until:
+            try:
+                async with self.primary.connection(timeout=0.5) as conn, conn.transaction():
+                    return await work(conn), False
+            except (PoolTimeout, psycopg.OperationalError, psycopg.InterfaceError) as exc:
+                log.warning("primary unavailable, reading from replicas", extra={"error": type(exc).__name__})
+                self._primary_down_until = time.monotonic() + self.RETRY_PRIMARY_AFTER
+        return await run(self.replicas, self.settings, work, repeatable=True), True
+
+    async def ready(self) -> bool:
+        """True once the database has been reached for the first time, and from then on.
+
+        Every copy depends on the same database. If readiness followed it, a failover would remove all
+        of them at once: no copy left to serve reads, and extra seconds to return once it is over.
+        """
+        if not self.connected_once:
+            for pool in filter(None, (self.primary, self.replicas)):
+                try:
+                    async with pool.connection(timeout=0.5) as conn:
+                        await conn.execute("SELECT 1")
+                    self.connected_once = True
+                    break
+                except PoolTimeout, psycopg.Error:
+                    continue
+        return self.connected_once

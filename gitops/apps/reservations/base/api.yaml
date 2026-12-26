@@ -31,7 +31,7 @@ kind: BackendTrafficPolicy
 metadata: { name: api }
 spec:
   targetRefs: [{ group: gateway.networking.k8s.io, kind: HTTPRoute, name: api }]
-  timeout: { tcp: { connectTimeout: 1s }, http: { requestTimeout: 10s } }
+  timeout: { tcp: { connectTimeout: 1s }, http: { requestTimeout: 10s, connectionIdleTimeout: 30s } }
   # Only failures where the API never received the request, so a POST is never executed twice.
   retry:
     numRetries: 3
@@ -69,6 +69,10 @@ spec:
           ports: [{ name: http, containerPort: 8000 }]
           env:
             - { name: DATABASE_URL, valueFrom: { secretKeyRef: { name: db-app, key: uri } } }
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: db-app, key: username } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: db-app, key: password } } }
+            # db-r points to any instance, primary or replica.
+            - { name: DATABASE_READ_URL, value: "postgresql://$(DB_USER):$(DB_PASSWORD)@db-r:5432/reservations" }
             - { name: DB_POOL_SIZE, value: "5" }
           # Keeps serving while Envoy learns that this Pod is leaving; then SIGTERM arrives.
           lifecycle: { preStop: { sleep: { seconds: 8 } } }

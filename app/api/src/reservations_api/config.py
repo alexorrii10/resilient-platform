@@ -9,6 +9,10 @@ def _float(name: str, default: float) -> float:
 @dataclass(frozen=True)
 class Settings:
     database_url: str = field(default_factory=lambda: os.environ["DATABASE_URL"], repr=False)
+    # Any instance, replicas included. Reads fall back to it while the primary is unavailable.
+    database_read_url: str = field(
+        default_factory=lambda: os.environ.get("DATABASE_READ_URL", ""), repr=False
+    )
     version: str = field(default_factory=lambda: os.environ.get("APP_VERSION", "dev"))
     pool_size: int = field(default_factory=lambda: int(os.environ.get("DB_POOL_SIZE", "10")))
     # How long a request waits for a free connection before failing fast with 503.
