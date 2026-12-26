@@ -2,10 +2,12 @@ resources: [../base, object-store.yaml]
 patches:
   # A busy laptop answers probes late. With the defaults, Kubernetes restarted a healthy primary
   # because its liveness probe timed out: a failover caused by the check, not by a failure.
+  # The isolation check stays under 3 s: longer than that, an isolated primary could outlive its
+  # lease and there would be two primaries for a moment (CloudNativePG warns about it).
   - target: { kind: Cluster, name: db }
     patch: |
       - op: add
         path: /spec/probes
         value:
-          liveness: { timeoutSeconds: 15, periodSeconds: 15, failureThreshold: 4, isolationCheck: { enabled: true, requestTimeout: 5000, connectionTimeout: 5000 } }
+          liveness: { timeoutSeconds: 15, periodSeconds: 15, failureThreshold: 4, isolationCheck: { enabled: true, requestTimeout: 2000, connectionTimeout: 2000 } }
           readiness: { timeoutSeconds: 10 }
