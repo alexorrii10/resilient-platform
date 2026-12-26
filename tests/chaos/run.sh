@@ -7,6 +7,7 @@ file=$(ls tests/chaos/"$(printf %02d "$n")"-*.sh); . "$file"   # defines title, 
 AFTER=${AFTER_OVERRIDE:-${AFTER:-60}}
 out=results/raw/$(printf %02d "$n")-$rep; rm -rf "$out"; mkdir -p "$out"; export RUN_ID="e$n-$rep-$(date +%s)"
 log "experiment $n, repetition $rep: $title"
+if declare -F prepare >/dev/null; then prepare; fi
 k6 run -q --no-usage-report -e API="$API" -e RATE="$RATE" -e DURATION="$((WARMUP + AFTER))s" -e RUN_ID="$RUN_ID" -e NO_THRESHOLDS=1 \
   --out csv="$out/samples.csv" --console-output "$out/confirmed.log" --summary-export "$out/summary.json" tests/load/reservations.js >"$out/k6.txt" 2>&1 & k6=$!
 trap 'kill $k6 2>/dev/null || true; repair >/dev/null 2>&1 || true' EXIT

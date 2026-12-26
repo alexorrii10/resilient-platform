@@ -1,4 +1,4 @@
-title="Cut the network between the API and the database for 30 s"; AFTER=${AFTER:-60}
+title="Cut the network between the API and the database for 30 s"; AFTER=${AFTER:-50}
 inject() { kubectl apply -f - >/dev/null <<Y
 apiVersion: chaos-mesh.org/v1alpha1
 kind: NetworkChaos

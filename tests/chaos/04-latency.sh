@@ -1,4 +1,4 @@
-title="Add 300 ms of latency to the database"; AFTER=${AFTER:-60}
+title="Add 300 ms of latency to the database"; AFTER=${AFTER:-50}
 inject() { kubectl apply -f - >/dev/null <<Y
 apiVersion: chaos-mesh.org/v1alpha1
 kind: NetworkChaos

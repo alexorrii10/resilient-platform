@@ -1,4 +1,4 @@
-title="Schema change with two versions running (expand and contract)"; AFTER=${AFTER:-60}
+title="Schema change with two versions running (expand and contract)"; AFTER=${AFTER:-30}
 # Expand step only: adds a nullable column and an index without blocking writes, while the current
 # version keeps running. The dangerous form (rename, NOT NULL) is explained in docs/decisiones/0005.
 primary() { kubectl -n "$NS" get cluster db -o jsonpath='{.status.currentPrimary}'; }
