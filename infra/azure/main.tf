@@ -46,6 +46,10 @@ resource "azurerm_subnet" "nodes" {
   resource_group_name  = azurerm_resource_group.main.name
   virtual_network_name = azurerm_virtual_network.main.name
   address_prefixes     = ["10.20.0.0/22"]
+
+  # Lets the cluster reach the backups and the secrets, which are closed to the Internet.
+  service_endpoint { service = "Microsoft.Storage" }
+  service_endpoint { service = "Microsoft.KeyVault" }
 }
 
 # --- Kubernetes ----------------------------------------------------------------
@@ -144,6 +148,13 @@ resource "azurerm_storage_account" "backups" {
   blob_properties {
     delete_retention_policy { days = 7 }
   }
+  # Only the cluster and the person who runs Terraform. Single addresses go without /32.
+  network_rules {
+    default_action             = "Deny"
+    bypass                     = ["AzureServices"]
+    ip_rules                   = [for r in var.authorized_ip_ranges : trimsuffix(r, "/32")]
+    virtual_network_subnet_ids = [azurerm_subnet.nodes.id]
+  }
 }
 
 resource "azurerm_storage_container" "backups" {
@@ -183,6 +194,12 @@ resource "azurerm_key_vault" "main" {
   rbac_authorization_enabled = true
   soft_delete_retention_days = 7
   purge_protection_enabled   = false # this environment is destroyed after every session
+  network_acls {
+    default_action             = "Deny"
+    bypass                     = "AzureServices"
+    ip_rules                   = var.authorized_ip_ranges
+    virtual_network_subnet_ids = [azurerm_subnet.nodes.id]
+  }
 }
 
 # --- GitHub Actions without permanent keys -----------------------------------------
