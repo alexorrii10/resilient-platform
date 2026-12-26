@@ -10,6 +10,10 @@ configs:
     controller.status.processors: "2"
     controller.operation.processors: "2"
     reposerver.parallelism.limit: "2"
+    # Default 50 and 100 requests per second. On two cores that slowed the API server down so much that
+    # probes failed, operators restarted, and their restarts slowed it down even more.
+    controller.k8s.client.qps: "10"
+    controller.k8s.client.burst: "20"
   cm:
     # scripts/sync.sh asks for a refresh after each push; this is only the safety net.
     timeout.reconciliation: 180s
@@ -21,7 +25,8 @@ configs:
         if obj.status.health.message ~= nil then hs.message = obj.status.health.message end
       end
       return hs
-controller: { resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 768Mi } } }
+controller:
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 768Mi } }
 repoServer: { livenessProbe: { timeoutSeconds: 10, failureThreshold: 5 }, readinessProbe: { timeoutSeconds: 5 }, resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } } }
 server: { resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } } }
 redis: { resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } } }
