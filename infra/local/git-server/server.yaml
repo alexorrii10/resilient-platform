@@ -18,9 +18,13 @@ spec:
       nodeSelector: { platform/tools: "true" }
       tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists }]
       automountServiceAccountToken: false
+      securityContext: { fsGroup: 10001 }
+      # Survives a restart of the container. Before, restarting the computer emptied the repository.
+      volumes: [{ name: repos, emptyDir: {} }]
       containers:
         - name: git-server
           image: git-server:1.0.0
           ports: [{ containerPort: 9418 }]
+          volumeMounts: [{ name: repos, mountPath: /repos }]
           readinessProbe: { tcpSocket: { port: 9418 }, periodSeconds: 2 }
           resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { cpu: 200m, memory: 64Mi } }
