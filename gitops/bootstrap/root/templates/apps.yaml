@@ -45,9 +45,9 @@ spec:
       path: {{ .path | replace "{env}" $.Values.environment }}
     {{- end }}
   syncPolicy:
-    automated:
-      prune: {{ ne (toString .prune) "false" }}
-      selfHeal: {{ ne (toString .selfHeal) "false" }}
+    {{- if not .manual }}
+    automated: { prune: true, selfHeal: true }
+    {{- end }}
     retry:
       limit: 10
       backoff: { duration: 5s, factor: 2, maxDuration: 1m }

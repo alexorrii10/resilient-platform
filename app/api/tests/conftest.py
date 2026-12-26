@@ -33,10 +33,16 @@ def sync_db(database_url):
         yield conn
 
 
+@pytest.fixture(scope="session")
+def api_url(database_url):
+    """The API is tested with the same limited role it uses in the cluster."""
+    return database_url.replace("postgres:postgres@", "api:test@")
+
+
 @pytest.fixture
-def make_client(database_url, sync_db):
+def make_client(api_url, sync_db):
     def factory(**overrides):
-        app = create_app(Settings(**({"database_url": database_url} | overrides)))
+        app = create_app(Settings(**({"database_url": api_url} | overrides)))
 
         class Context:
             async def __aenter__(self):

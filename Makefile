@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help tools up down test lint load limit release bad-release chaos restore status grafana
+.PHONY: help tools up down test lint load limit release bad-release chaos restore database status grafana
 
 help:  ## Shows this help
 	@awk -F':.*## ' '/^[a-z-]+:.*## /{printf "  %-13s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -25,6 +25,8 @@ chaos:  ## Runs one experiment: make chaos N=3 REP=1
 	@tests/chaos/run.sh $(N) $(or $(REP),1)
 restore:  ## Destroys the database and restores it from the backup
 	@tests/chaos/07-restore.sh
+database:  ## Applies the changes of the database manifests (never automatic)
+	@bash -c '. scripts/env.sh; sync_app database'
 status:  ## State of the applications and the rollout
 	@bash -c '. scripts/env.sh; kubectl -n argocd get applications; kubectl -n $$NS get rollout,pods,cluster'
 grafana:  ## Prints the generated Grafana password

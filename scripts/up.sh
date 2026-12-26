@@ -18,9 +18,9 @@ pids=()
 for t in api notifier migrations; do
   docker-buildx build -q --load --provenance=false --build-arg APP_VERSION="$tag" --target "$t" -t "reservations-$t:$tag" app & pids+=($!)
 done
-docker-buildx build -q --load --provenance=false -t git-server:1.0.0 infra/local/git-server & pids+=($!)
+docker-buildx build -q --load --provenance=false -t git-server:1.1.0 infra/local/git-server & pids+=($!)
 for p in "${pids[@]}"; do wait "$p"; done
-kind load docker-image --name "$CLUSTER" git-server:1.0.0 "reservations-api:$tag" "reservations-notifier:$tag" "reservations-migrations:$tag"
+kind load docker-image --name "$CLUSTER" git-server:1.1.0 "reservations-api:$tag" "reservations-notifier:$tag" "reservations-migrations:$tag"
 
 log "namespaces and generated credentials"
 for ns in argocd git-server object-storage monitoring "$NS"; do
@@ -34,6 +34,10 @@ if ! kubectl -n object-storage get secret s3-config >/dev/null 2>&1; then
   printf 'ACCESS_KEY_ID=%s\nSECRET_ACCESS_KEY=%s\n' "$key" "$secret" |
     kubectl -n "$NS" create secret generic s3-credentials --from-env-file=/dev/stdin
 fi
+kubectl -n "$NS" get secret db-api >/dev/null 2>&1 || {
+  printf 'username=api\npassword=%s\n' "$(openssl rand -hex 24)" | kubectl -n "$NS" create secret generic db-api --type=kubernetes.io/basic-auth --from-env-file=/dev/stdin
+  kubectl -n "$NS" label secret db-api cnpg.io/reload=true
+}
 kubectl -n monitoring get secret grafana-admin >/dev/null 2>&1 ||
   printf 'user=admin\npassword=%s\n' "$(openssl rand -hex 12)" | kubectl -n monitoring create secret generic grafana-admin --from-env-file=/dev/stdin
 

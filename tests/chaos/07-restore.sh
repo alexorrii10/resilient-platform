@@ -1,29 +1,54 @@
 #!/usr/bin/env bash
 # Destroys the database, volumes included, and restores it from object storage through Git.
-# Not run through run.sh: there is no service to measure while it lasts.
+# FROM=<archive> restores that archive without destroying first anything it needs.
 . "$(dirname "$0")/../../scripts/env.sh"
-sql() { kubectl -n "$NS" exec -i "$(kubectl -n "$NS" get cluster db -o jsonpath='{.status.currentPrimary}')" -c postgres -- psql -qAtX -d reservations -v ON_ERROR_STOP=1 -c "$1"; }
-fingerprint() { sql "SELECT count(*), md5(string_agg(id::text || status, ',' ORDER BY id)) FROM reservations"; }
+primary() { kubectl -n "$NS" get cluster db -o jsonpath='{.status.currentPrimary}'; }
+sql() { kubectl -n "$NS" exec -i "$(primary)" -c postgres -- psql -qAtX -d reservations -v ON_ERROR_STOP=1 -c "$1"; }
+fingerprint() { sql "SELECT count(*), md5(string_agg(id::text || status, ',' ORDER BY id)) FROM reservations WHERE customer_name <> 'after restore'"; }
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-mkdir -p results/raw/07; out=results/raw/07
+rep=${REP:-1}; out=results/raw/07-$rep; mkdir -p "$out"
+from=${FROM:-$(kubectl -n "$NS" get cluster db -o jsonpath='{.spec.plugins[0].parameters.serverName}')}
+to=db-$(date +%Y%m%d%H%M%S)
 
-log "writing 20 rows just before the disaster, to measure what the WAL archive had not saved yet"
-sql "INSERT INTO reservations (resource_id, customer_name, starts_at, ends_at) SELECT '00000000-0000-4000-9000-000000000001', 'restore-test', t + n * interval '30 min', t + (n + 1) * interval '30 min' FROM (SELECT date_trunc('hour', now()) + interval '10 years' + floor(random() * 9000) * interval '1 day' AS t) base, generate_series(1, 20) n" >/dev/null
-[ "${SWITCH_WAL:-1}" = 1 ] && kubectl -n "$NS" exec "$(kubectl -n "$NS" get cluster db -o jsonpath='{.status.currentPrimary}')" -c postgres -- psql -qAtX -c "CHECKPOINT" -c "SELECT pg_switch_wal()" >/dev/null && sleep 15
-before=$(fingerprint); log "before: $before"
+before="unknown"
+if [ -z "${FROM:-}" ]; then
+  log "writing 20 rows just before the disaster"
+  sql "INSERT INTO reservations (resource_id, customer_name, starts_at, ends_at) SELECT '00000000-0000-4000-9000-000000000001', 'restore-test', t + n * interval '30 min', t + (n + 1) * interval '30 min' FROM (SELECT date_trunc('hour', now()) + interval '10 years' + floor(random() * 9000) * interval '1 day' AS t) base, generate_series(1, 20) n"
+  # SWITCH_WAL=0 measures the loss when the last WAL segment had not been archived yet.
+  if [ "${SWITCH_WAL:-1}" = 1 ]; then kubectl -n "$NS" exec "$(primary)" -c postgres -- psql -qAtX -c "SELECT pg_switch_wal()" >/dev/null; sleep 15; fi
+  before=$(fingerprint)
+fi
+log "before: $before; restoring from $from, archiving to $to"
 
 start=$SECONDS
 kubectl -n "$NS" delete cluster db --wait=true --timeout=120s >/dev/null
 kubectl -n "$NS" delete pvc -l cnpg.io/cluster=db --timeout=60s >/dev/null 2>&1 || true
 log "database destroyed; asking for the restore through Git"
-git clone -q "$GIT_LOCAL" "$work/platform"
-sed -i.bak 's#database/{env}#database/recovery-{env}#' "$work/platform/gitops/bootstrap/root/values.yaml"
-git -C "$work/platform" commit -qam "Restore database from backup"; git -C "$work/platform" push -q origin HEAD:main; refresh
-until kubectl -n "$NS" get cluster db >/dev/null 2>&1; do [ $((SECONDS - start)) -lt 300 ] || exit 1; sleep 2; done
-until [ "$(kubectl -n "$NS" get cluster db -o jsonpath='{.status.readyInstances}')" -ge 1 ] 2>/dev/null; do [ $((SECONDS - start)) -lt 1800 ] || exit 1; sleep 2; done
-until curl -fsS -m 3 -o /dev/null "$API/availability?business_id=00000000-0000-4000-8000-000000000001&day=2027-03-01"; do sleep 1; done
+git clone -q "$GIT_LOCAL" "$work/p"; cd "$work/p"
+cp "$OLDPWD/gitops/platform/database/recovery-local/kustomization.yaml" gitops/platform/database/recovery-local/
+sed -i.bak "s/RESTORE_FROM/$from/; s/ARCHIVE_TO/$to/" gitops/platform/database/recovery-local/kustomization.yaml
+sed -i.bak 's#database/{env}#database/recovery-{env}#' gitops/bootstrap/root/values.yaml
+git commit -qam "Restore the database from $from"; git push -q origin HEAD:main; commit=$(git rev-parse HEAD); cd "$OLDPWD"; refresh
+# Nothing is created until Argo CD points to the recovery folder.
+until [ "$(kubectl -n argocd get app database -o jsonpath='{.spec.sources[0].path}')" = gitops/platform/database/recovery-local ]; do [ $((SECONDS - start)) -lt 400 ] || { log "root did not change the path"; exit 1; }; sleep 2; done
+sync_app database "$commit"
+until [ "$(kubectl -n "$NS" get cluster db -o jsonpath='{.status.readyInstances}' 2>/dev/null || true)" -ge 1 ] 2>/dev/null; do [ $((SECONDS - start)) -lt 1800 ] || exit 1; sleep 2; done
+[ -n "$(kubectl -n "$NS" get cluster db -o jsonpath='{.spec.bootstrap.recovery}')" ] || { log "the cluster was not created from a backup"; exit 1; }
+[ "$(sql "SELECT count(*) FROM pg_tables WHERE tablename = 'reservations'")" = 1 ] || { log "THE RESTORED DATABASE IS EMPTY"; exit 1; }
+database=$((SECONDS - start)); log "database restored after $database s"
+sync_app reservations "$commit" # migrations newer than the backup
+until curl -fsS -m 3 -o /dev/null "$API/availability?business_id=00000000-0000-4000-8000-000000000001&day=2027-03-01" 2>/dev/null; do [ $((SECONDS - start)) -lt 1800 ] || exit 1; sleep 1; done
 reads=$((SECONDS - start)); log "reads restored after $reads s"
-until [ "$(curl -s -m 6 -o /dev/null -w '%{http_code}' -X POST "$API/reservations" -H 'content-type: application/json' -d "{\"resource_id\":\"00000000-0000-4000-9000-000000000002\",\"customer_name\":\"after\",\"starts_at\":\"2040-01-0$((RANDOM % 9 + 1))T1$((RANDOM % 9)):00:00Z\",\"ends_at\":\"2040-01-10T00:00:00Z\"}" )" != 503 ]; do [ $((SECONDS - start)) -lt 1800 ] || exit 1; sleep 2; done
+day=$(printf '20%02d-0%d-1%d' $((RANDOM % 40 + 50)) $((RANDOM % 9 + 1)) $((RANDOM % 10)))
+until [ "$(curl -s -m 6 -o /dev/null -w '%{http_code}' -X POST "$API/reservations" -H 'content-type: application/json' -d "{\"resource_id\":\"00000000-0000-4000-9000-000000000002\",\"customer_name\":\"after restore\",\"starts_at\":\"${day}T10:00:00Z\",\"ends_at\":\"${day}T10:30:00Z\"}")" = 201 ]; do [ $((SECONDS - start)) -lt 1800 ] || exit 1; sleep 2; done
 writes=$((SECONDS - start)); log "writes restored after $writes s"
-after=$(sql "SELECT count(*), md5(string_agg(id::text || status, ',' ORDER BY id)) FROM reservations WHERE customer_name <> 'after'")
-printf '{"experiment":7,"before":"%s","after":"%s","reads_restored_s":%s,"writes_restored_s":%s}\n' "$before" "$after" "$reads" "$writes" | tee "$out/result.json"
+after=$(fingerprint)
+# The new archive has no base copy yet: without one, the next disaster could not be recovered.
+kubectl -n "$NS" create -f - >/dev/null <<Y
+apiVersion: postgresql.cnpg.io/v1
+kind: Backup
+metadata: { generateName: db-after-restore- }
+spec: { cluster: { name: db }, method: plugin, pluginConfiguration: { name: barman-cloud.cloudnative-pg.io } }
+Y
+same=false; [ "$before" = "$after" ] && same=true
+printf '{"experiment":7,"repetition":%s,"before":"%s","after":"%s","same_data":%s,"database_s":%s,"reads_s":%s,"writes_s":%s}\n' "$rep" "$before" "$after" "$same" "$database" "$reads" "$writes" | tee "$out/restore.json"
