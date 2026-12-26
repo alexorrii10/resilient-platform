@@ -1,0 +1,16 @@
+# dashboard stays disabled: it has no authentication.
+dashboard: { enabled: false }
+controller:
+  replicas: 1
+  resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
+  initContainers:
+    - name: copy-gwapi-plugin
+      image: ghcr.io/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi:v0.18.0
+      command: ["/bin/sh", "-c"]
+      args: ["cp /bin/rollouts-plugin-trafficrouter-gatewayapi /plugins"]
+      volumeMounts: [{ name: gwapi-plugin, mountPath: /plugins }]
+  trafficRouterPlugins:
+    - name: argoproj-labs/gatewayAPI
+      location: file:///plugins/rollouts-plugin-trafficrouter-gatewayapi
+  volumes: [{ name: gwapi-plugin, emptyDir: {} }]
+  volumeMounts: [{ name: gwapi-plugin, mountPath: /plugins }]

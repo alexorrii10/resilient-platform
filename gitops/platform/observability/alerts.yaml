@@ -1,0 +1,45 @@
+# Five alerts, each with a guide in docs/runbooks. Objectives over 30 days:
+# 99.9 % of requests without 5xx, and p95 of reads under 300 ms.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: { name: reservations }
+spec:
+  groups:
+    - name: slo
+      rules:
+        - record: api:error_ratio:1m
+          expr: (sum(rate(http_requests_total{namespace="reservations",status=~"5.."}[1m])) or vector(0)) / sum(rate(http_requests_total{namespace="reservations"}[1m]))
+        - record: api:error_ratio:5m
+          expr: (sum(rate(http_requests_total{namespace="reservations",status=~"5.."}[5m])) or vector(0)) / sum(rate(http_requests_total{namespace="reservations"}[5m]))
+        - record: api:error_ratio:1h
+          expr: (sum(rate(http_requests_total{namespace="reservations",status=~"5.."}[1h])) or vector(0)) / sum(rate(http_requests_total{namespace="reservations"}[1h]))
+        - record: api:read_latency_p95:5m
+          expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="reservations",method="GET"}[5m])))
+    - name: alerts
+      rules:
+        # 14.4 times the sustainable rate: the month's budget would be gone in two days.
+        - alert: ApiErrorBudgetBurn
+          expr: api:error_ratio:5m > 14.4 * 0.001 and api:error_ratio:1h > 14.4 * 0.001
+          for: 1m
+          labels: { severity: critical }
+          annotations: { summary: "The API is failing {{ $value | humanizePercentage }} of requests", runbook: docs/runbooks/api-errors.md }
+        - alert: ApiReadLatencyHigh
+          expr: api:read_latency_p95:5m > 0.3
+          for: 5m
+          labels: { severity: warning }
+          annotations: { summary: "p95 of reads is {{ $value | humanizeDuration }}", runbook: docs/runbooks/api-latency.md }
+        - alert: ApiCapacityLow
+          expr: (sum(kube_pod_status_ready{namespace="reservations",pod=~"api-.*",condition="true"}) or vector(0)) < 2
+          for: 1m
+          labels: { severity: critical }
+          annotations: { summary: "Only {{ $value }} API Pods are ready", runbook: docs/runbooks/api-capacity.md }
+        - alert: DatabaseDegraded
+          expr: (sum(cnpg_collector_up{namespace="reservations",cluster="db"}) or vector(0)) < 3
+          for: 3m
+          labels: { severity: warning }
+          annotations: { summary: "{{ $value }} of 3 PostgreSQL instances available", runbook: docs/runbooks/database.md }
+        - alert: OutboxStuck
+          expr: max(notifier_outbox_pending{namespace="reservations"}) > 500 or absent(notifier_outbox_pending{namespace="reservations"})
+          for: 5m
+          labels: { severity: warning }
+          annotations: { summary: "Notices are not being sent", runbook: docs/runbooks/outbox.md }

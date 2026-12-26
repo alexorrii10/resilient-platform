@@ -1,0 +1,41 @@
+# Every query filters by the canary's hash. Looking at the total would hide the problem: 20 % of
+# errors on 5 % of the traffic is only 1 % of all requests.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata: { name: api-health }
+spec:
+  args: [{ name: canary-hash }]
+  metrics:
+    # With too little traffic neither condition holds: the result is inconclusive and the rollout
+    # pauses for a person to decide, instead of approving a version nobody has used.
+    - name: enough-traffic
+      count: 1
+      successCondition: len(result) > 0 && result[0] >= 20
+      failureCondition: len(result) > 0 && result[0] < 0
+      provider:
+        prometheus:
+          address: http://kps-prometheus.monitoring.svc:9090
+          query: sum(increase(http_requests_total{namespace="reservations",rollouts_pod_template_hash="{{args.canary-hash}}"}[1m]))
+    - name: error-ratio
+      interval: 10s
+      count: 3
+      failureLimit: 1
+      successCondition: len(result) > 0 && result[0] < 0.02
+      failureCondition: len(result) > 0 && result[0] >= 0.02
+      provider:
+        prometheus:
+          address: http://kps-prometheus.monitoring.svc:9090
+          query: |
+            (sum(rate(http_requests_total{namespace="reservations",rollouts_pod_template_hash="{{args.canary-hash}}",status=~"5.."}[1m])) or vector(0))
+            / sum(rate(http_requests_total{namespace="reservations",rollouts_pod_template_hash="{{args.canary-hash}}"}[1m]))
+    - name: latency-p95
+      interval: 10s
+      count: 3
+      failureLimit: 1
+      successCondition: len(result) > 0 && (isNaN(result[0]) || result[0] < 0.5)
+      failureCondition: len(result) > 0 && result[0] >= 0.5
+      provider:
+        prometheus:
+          address: http://kps-prometheus.monitoring.svc:9090
+          query: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="reservations",rollouts_pod_template_hash="{{args.canary-hash}}"}[1m])))

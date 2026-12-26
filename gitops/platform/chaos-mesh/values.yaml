@@ -1,0 +1,10 @@
+# Test tool: installed only in the local environment.
+controllerManager:
+  replicaCount: 1
+  resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
+chaosDaemon:
+  runtime: containerd
+  socketPath: /run/containerd/containerd.sock
+  resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 256Mi } }
+dashboard: { create: false }
+dnsServer: { create: false }

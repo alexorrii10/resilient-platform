@@ -1,0 +1,3 @@
+# On the node the experiments never stop: the operator performs the failover.
+nodeSelector: { platform/tools: "true" }
+tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists }]

@@ -1,0 +1,20 @@
+# Runs before every release. Migrations must work with the previous version too (docs/decisiones/0005).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrations
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata: { labels: { app.kubernetes.io/name: migrations } }
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrations
+          image: reservations-migrations
+          env: [{ name: DATABASE_URL, valueFrom: { secretKeyRef: { name: db-app, key: uri } } }]
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { cpu: 500m, memory: 128Mi } }

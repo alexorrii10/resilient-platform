@@ -1,0 +1,15 @@
+prometheus:
+  service: { type: NodePort, nodePort: 30090 }
+  prometheusSpec:
+    scrapeInterval: 5s
+    evaluationInterval: 5s
+    nodeSelector: &tools { platform/tools: "true" }
+    tolerations: &tol [{ key: node-role.kubernetes.io/control-plane, operator: Exists }]
+alertmanager:
+  alertmanagerSpec: { nodeSelector: *tools, tolerations: *tol }
+grafana:
+  service: { type: NodePort, nodePort: 30030 }
+  nodeSelector: *tools
+  tolerations: *tol
+prometheusOperator: { nodeSelector: *tools, tolerations: *tol }
+kube-state-metrics: { nodeSelector: *tools, tolerations: *tol }

@@ -1,0 +1,53 @@
+{{- range .Values.apps }}
+{{- if or (not .environments) (has $.Values.environment .environments) }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .name }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ .wave | quote }}
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .namespace }}
+  sources:
+    {{- if .chart }}
+    - repoURL: {{ .repo }}
+      chart: {{ .chart }}
+      targetRevision: {{ .version }}
+      helm:
+        releaseName: {{ .name }}
+        ignoreMissingValueFiles: true
+        valueFiles:
+          - $repo/gitops/platform/{{ .values }}/values.yaml
+          - $repo/gitops/platform/{{ .values }}/values-{{ $.Values.environment }}.yaml
+    - repoURL: {{ required "repoURL is required" $.Values.repoURL }}
+      targetRevision: {{ $.Values.revision }}
+      ref: repo
+    {{- else }}
+    - repoURL: {{ required "repoURL is required" $.Values.repoURL }}
+      targetRevision: {{ $.Values.revision }}
+      path: {{ .path | replace "{env}" $.Values.environment }}
+    {{- end }}
+  syncPolicy:
+    automated:
+      prune: {{ ne (toString .prune) "false" }}
+      selfHeal: {{ ne (toString .selfHeal) "false" }}
+    retry:
+      limit: 10
+      backoff: { duration: 5s, factor: 2, maxDuration: 1m }
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    # Argo Rollouts moves these weights during a canary.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      jqPathExpressions: [".spec.rules[].backendRefs[].weight"]
+{{- end }}
+{{- end }}

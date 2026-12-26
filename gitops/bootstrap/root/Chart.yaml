@@ -1,0 +1,4 @@
+apiVersion: v2
+name: root
+description: Root application. Creates one Argo CD Application per component.
+version: 1.0.0

@@ -1,0 +1,19 @@
+# Used only to restore. tests/chaos/07-restore.sh points the `local` overlay here.
+# The new cluster archives under another name: it must never write over the copy it came from.
+resources: [../local]
+patches:
+  - target: { kind: Cluster, name: db }
+    patch: |
+      - op: replace
+        path: /spec/bootstrap
+        value: { recovery: { source: origin, database: reservations, owner: reservations } }
+      - op: add
+        path: /spec/externalClusters
+        value:
+          - name: origin
+            plugin:
+              name: barman-cloud.cloudnative-pg.io
+              parameters: { barmanObjectName: db-backups, serverName: db }
+      - op: replace
+        path: /spec/plugins/0/parameters/serverName
+        value: db-restored
