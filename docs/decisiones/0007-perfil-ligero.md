@@ -17,9 +17,8 @@ En un MacBook Pro de 2017 (2 núcleos, 16 GB) la plataforma completa agotaba la 
 
 ## Decisión
 
-`PROFILE=lite` no instala Loki, Alloy, metrics-server, Chaos Mesh, Grafana ni la interfaz de Argo CD. Mantiene 4 nodos, 3 PostgreSQL, el canary y Prometheus. Lo que falte se pide con `EXTRA=[chaos-mesh]`.
+`PROFILE=lite` no instala Loki, Alloy, Chaos Mesh, Grafana ni la interfaz de Argo CD. Mantiene 4 nodos, 3 PostgreSQL, el canary y Prometheus. Lo que falte se pide con `EXTRA=[chaos-mesh]`.
 
 ## Consecuencias
 
-- Sin metrics-server, el escalado automático queda en su mínimo de 3 copias.
 - Las latencias medidas en `lite` reflejan el portátil, no el diseño. Hay que repetirlas en un equipo mayor.
