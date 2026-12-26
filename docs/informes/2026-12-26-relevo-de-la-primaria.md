@@ -40,4 +40,15 @@ No se vio antes porque las pruebas de la API usan una sola base de datos que sie
 | Lecturas desde una réplica si la primaria no responde | Reduce el impacto | Sí |
 | Reintento de conexión con un máximo de 3 s | Reduce el impacto | Sí |
 | Pruebas automáticas de la API sin primaria | Lo detecta antes | Sí |
-| Repetir la prueba 3 veces con la corrección | Comprueba la mejora | RESULTADO_PENDIENTE |
+| Repetir la prueba 3 veces con la corrección | Comprueba la mejora | Sí |
+
+## Resultado de las correcciones
+
+| | Peticiones fallidas | Último error | Reservas perdidas |
+|---|---|---|---|
+| Antes | 592/728, 373/743, 413/885 | 80, 72 y 65 s | 0 |
+| Después | 73/900, 61/903, 61/902 | 45, 40 y 43 s | 0 |
+
+El objetivo (menos de 60 segundos) se cumple. Lo que todavía falla son las escrituras mientras no hay primaria: es lo que se eligió al preferir rechazar una reserva a arriesgarse a perderla.
+
+**Límite de la comparación:** entre las dos tandas también cambió el clúster, de 4 a 3 nodos. La mejora de las lecturas se debe al código, porque antes fallaban todas y ahora las atienden las réplicas. En los segundos hasta el último error no puedo separar las dos causas.

@@ -21,9 +21,18 @@ flowchart LR
 
 ## Results
 
-Measured on a **2017 laptop with 2 cores**, with four Kubernetes nodes inside one virtual machine, at 10 requests per second. Latency describes the laptop; the number of errors, lost reservations and recovery times describe the design. All three repetitions are published, not the best one.
+Measured on a **2017 laptop with 2 cores**, with three Kubernetes nodes inside one virtual machine, at 10 requests per second. Latency describes the laptop; the number of errors, lost reservations and recovery times describe the design. All three repetitions are published, not the best one.
 
 <!-- RESULTS -->
+| Failure | Objective | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|---|
+| 1. API Pod deleted | 0 errors | 0/406 failed, 0 lost | 0/404 failed, 0 lost | 0/398 failed, 0 lost |
+| 2. Node stopped | recovered in < 5 min, 0 lost | 197/1452 failed, last error at 107 s, capacity back in 98 s, 0 lost | 28/1496 failed, last error at 150 s, capacity back in 93 s, 0 lost | 7/1499 failed, last error at 64 s, capacity back in 92 s, 0 lost |
+| 3. Primary database deleted | failover in < 60 s, 0 lost | 73/900 failed, last error at 45 s, 0 lost | 61/903 failed, last error at 40 s, 0 lost | 61/902 failed, last error at 43 s, 0 lost |
+| 4. +300 ms to the database | no outage | 0/499 failed, read p95 87 → 2425 ms, 0 lost | 0/513 failed, read p95 57 → 2325 ms, 0 lost | 0/519 failed, read p95 67 → 2321 ms, 0 lost |
+| 5. Network to the database cut for 30 s | recovers alone, 0 lost | 281/481 failed, last error at 37 s, 0 lost | 303/496 failed, last error at 37 s, 0 lost | 300/487 failed, last error at 35 s, 0 lost |
+| 8. Schema change with two versions running | 0 errors | 0/302 failed, 0 lost | 0/306 failed, 0 lost | 0/300 failed, 0 lost |
+<!-- /RESULTS -->
 
 The method, the raw definition of each metric and the earlier (worse) measurements are in [results](results/README.md). The best story is [why the API took longer to recover than PostgreSQL](docs/informes/2026-12-26-relevo-de-la-primaria.md).
 
@@ -73,9 +82,11 @@ That is about 12 USD a day. Leaving it on for two weeks would cost about 163 USD
 
 ## Limitations
 
-- The four nodes share one computer and one disk. Stopping a node is real; losing a data centre is not tested.
+- The nodes share one computer and one disk. Stopping a node is real; losing a data centre is not tested.
 - Three repetitions show whether something works, not how often it would fail in a year.
 - Load runs for 20 s before each failure, not the 5 minutes the test plan asked for, and the measuring window is 50–170 s.
 - In `lite`, Argo CD is paused during the experiments that do not need it, to leave memory to what is being measured.
 - The local Git server has no authentication. It is published only on `127.0.0.1`.
+- The automatic rollback (6) and the full restore (7) are written but not measured yet.
+- In one of the three node tests, a healthy primary on another node was also replaced 55 s later. That explains most of the 197 errors of that run. The cause is still open.
 - There are no traces, and the CI workflows have never run on GitHub.
