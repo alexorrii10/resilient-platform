@@ -11,7 +11,7 @@ fi
 # The default (128) is too low for this many controllers.
 docker exec "$CLUSTER-control-plane" sysctl -qw fs.inotify.max_user_instances=1024
 
-tag=$(awk '/reservations-api/{print $NF}' gitops/apps/reservations/local/kustomization.yaml)
+tag=$(sed -nE 's/.*name: reservations-api, newTag: "?([^" }]+).*/\1/p' gitops/apps/reservations/local/kustomization.yaml)
 log "building images $tag"
 pids=()
 for t in api notifier migrations; do
