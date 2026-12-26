@@ -1,4 +1,4 @@
-{{- range $app := .Values.apps }}
+{{- range $i, $app := .Values.apps }}
 {{- with $app }}
 {{- $here := or (not .environments) (has $.Values.environment .environments) }}
 {{- $fits := or (not .heavy) (eq $.Values.profile "full") (has .name $.Values.extra) }}
@@ -10,7 +10,8 @@ metadata:
   name: {{ .name }}
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: {{ .wave | quote }}
+    # lite installs one application at a time: seven at once saturate two cores.
+    argocd.argoproj.io/sync-wave: {{ ternary $i .wave (eq $.Values.profile "lite") | quote }}
   {{- if ne (toString .prune) "false" }}
   # Removing the application from Git also removes what it installed. Never for the database.
   finalizers: [resources-finalizer.argocd.argoproj.io]
