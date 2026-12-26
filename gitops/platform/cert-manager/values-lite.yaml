@@ -1,0 +1,3 @@
+# A single copy has nobody to compete with (see gitops/platform/cnpg/values-lite.yaml).
+extraArgs: ["--leader-elect=false"]
+cainjector: { extraArgs: ["--leader-elect=false"] }
