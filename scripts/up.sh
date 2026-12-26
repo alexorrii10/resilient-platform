@@ -43,7 +43,7 @@ scripts/sync.sh
 
 log "Argo CD and root application"
 helm upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.20.14 \
-  -n argocd -f gitops/bootstrap/argocd-values.yaml --wait --timeout 5m >/dev/null
+  -n argocd -f gitops/bootstrap/argocd-values.yaml --set server.replicas="$([ "$PROFILE" = lite ] && echo 0 || echo 1)" --wait --timeout 5m >/dev/null
 root_app
 
 [ "${1:-}" = --no-wait ] || scripts/wait.sh

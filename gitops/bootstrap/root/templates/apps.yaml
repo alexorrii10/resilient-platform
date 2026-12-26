@@ -1,4 +1,5 @@
-{{- range .Values.apps }}
+{{- range $app := .Values.apps }}
+{{- with $app }}
 {{- $here := or (not .environments) (has $.Values.environment .environments) }}
 {{- $fits := or (not .heavy) (eq $.Values.profile "full") (has .name $.Values.extra) }}
 {{- if and $here $fits }}
@@ -27,6 +28,9 @@ spec:
           - $repo/gitops/platform/{{ .values }}/values.yaml
           - $repo/gitops/platform/{{ .values }}/values-{{ $.Values.environment }}.yaml
           - $repo/gitops/platform/{{ .values }}/values-{{ $.Values.profile }}.yaml
+          {{- range $.Values.extra }}
+          - $repo/gitops/platform/{{ $app.values }}/values-{{ . }}.yaml
+          {{- end }}
     - repoURL: {{ required "repoURL is required" $.Values.repoURL }}
       targetRevision: {{ $.Values.revision }}
       ref: repo
@@ -52,5 +56,6 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       jqPathExpressions: [".spec.rules[].backendRefs[].weight"]
+{{- end }}
 {{- end }}
 {{- end }}
