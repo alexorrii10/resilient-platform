@@ -1,5 +1,5 @@
 resources: [../base]
 images:
-  - { name: reservations-api, newTag: 1.1.0 }
-  - { name: reservations-notifier, newTag: 1.1.0 }
-  - { name: reservations-migrations, newTag: 1.1.0 }
+  - { name: reservations-api, newTag: 1.2.0 }
+  - { name: reservations-notifier, newTag: 1.2.0 }
+  - { name: reservations-migrations, newTag: 1.2.0 }
