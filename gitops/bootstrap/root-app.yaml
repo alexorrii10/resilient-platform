@@ -1,3 +1,12 @@
+# argocd-server would create this project, but the lite profile does not run it.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: { name: default, namespace: argocd }
+spec:
+  sourceRepos: ["*"]
+  destinations: [{ server: "*", namespace: "*" }]
+  clusterResourceWhitelist: [{ group: "*", kind: "*" }]
+---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata: { name: root, namespace: argocd }

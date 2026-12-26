@@ -8,7 +8,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p results/raw/07; out=results/raw/07
 
 log "writing 20 rows just before the disaster, to measure what the WAL archive had not saved yet"
-sql "INSERT INTO reservations (resource_id, customer_name, starts_at, ends_at) SELECT '00000000-0000-4000-9000-000000000001', 'restore-test', t, t + interval '30 min' FROM generate_series(now() + interval '10 years' + random() * interval '900 days', 'infinity', interval '30 min') t LIMIT 20" >/dev/null 2>&1 || true
+sql "INSERT INTO reservations (resource_id, customer_name, starts_at, ends_at) SELECT '00000000-0000-4000-9000-000000000001', 'restore-test', t + n * interval '30 min', t + (n + 1) * interval '30 min' FROM (SELECT date_trunc('hour', now()) + interval '10 years' + floor(random() * 9000) * interval '1 day' AS t) base, generate_series(1, 20) n" >/dev/null
 [ "${SWITCH_WAL:-1}" = 1 ] && kubectl -n "$NS" exec "$(kubectl -n "$NS" get cluster db -o jsonpath='{.status.currentPrimary}')" -c postgres -- psql -qAtX -c "CHECKPOINT" -c "SELECT pg_switch_wal()" >/dev/null && sleep 15
 before=$(fingerprint); log "before: $before"
 
