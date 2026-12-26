@@ -7,6 +7,7 @@
 | 3. Primary database deleted | failover in < 60 s, 0 lost | 73/900 failed, last error at 45 s, 0 lost | 61/903 failed, last error at 40 s, 0 lost | 61/902 failed, last error at 43 s, 0 lost |
 | 4. +300 ms to the database | no outage | 0/499 failed, read p95 87 → 2425 ms, 0 lost | 0/513 failed, read p95 57 → 2325 ms, 0 lost | 0/519 failed, read p95 67 → 2321 ms, 0 lost |
 | 5. Network to the database cut for 30 s | recovers alone, 0 lost | 281/481 failed, last error at 37 s, 0 lost | 303/496 failed, last error at 37 s, 0 lost | 300/487 failed, last error at 35 s, 0 lost |
+| 6. Release that fails 20 % of requests | rolled back alone in < 5 min | 30/1508 failed, last error at 127 s, rolled back in 113 s, 0 lost | 26/1509 failed, last error at 114 s, rolled back in 115 s, 0 lost | 36/1494 failed, last error at 112 s, rolled back in 113 s, 0 lost |
 | 8. Schema change with two versions running | 0 errors | 0/302 failed, 0 lost | 0/306 failed, 0 lost | 0/300 failed, 0 lost |
 
 ## Before the fixes

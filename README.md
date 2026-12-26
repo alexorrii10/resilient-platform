@@ -31,6 +31,7 @@ Measured on a **2017 laptop with 2 cores**, with three Kubernetes nodes inside o
 | 3. Primary database deleted | failover in < 60 s, 0 lost | 73/900 failed, last error at 45 s, 0 lost | 61/903 failed, last error at 40 s, 0 lost | 61/902 failed, last error at 43 s, 0 lost |
 | 4. +300 ms to the database | no outage | 0/499 failed, read p95 87 → 2425 ms, 0 lost | 0/513 failed, read p95 57 → 2325 ms, 0 lost | 0/519 failed, read p95 67 → 2321 ms, 0 lost |
 | 5. Network to the database cut for 30 s | recovers alone, 0 lost | 281/481 failed, last error at 37 s, 0 lost | 303/496 failed, last error at 37 s, 0 lost | 300/487 failed, last error at 35 s, 0 lost |
+| 6. Release that fails 20 % of requests | rolled back alone in < 5 min | 30/1508 failed, last error at 127 s, rolled back in 113 s, 0 lost | 26/1509 failed, last error at 114 s, rolled back in 115 s, 0 lost | 36/1494 failed, last error at 112 s, rolled back in 113 s, 0 lost |
 | 8. Schema change with two versions running | 0 errors | 0/302 failed, 0 lost | 0/306 failed, 0 lost | 0/300 failed, 0 lost |
 <!-- /RESULTS -->
 
@@ -87,6 +88,5 @@ That is about 12 USD a day. Leaving it on for two weeks would cost about 163 USD
 - Load runs for 20 s before each failure, not the 5 minutes the test plan asked for, and the measuring window is 50–170 s.
 - In `lite`, Argo CD is paused during the experiments that do not need it, to leave memory to what is being measured.
 - The local Git server has no authentication. It is published only on `127.0.0.1`.
-- The automatic rollback (6) and the full restore (7) are written but not measured yet.
-- In one of the three node tests, a healthy primary on another node was also replaced 55 s later. That explains most of the 197 errors of that run. The cause is still open.
+- The database depends on the Kubernetes API server. The primary shuts itself down if it cannot renew its lease for about 10 s, so that there are never two. With a single, busy API server that [replaced a healthy primary](docs/informes/2026-12-27-relevo-de-una-primaria-sana.md).
 - There are no traces, and the CI workflows have never run on GitHub.
