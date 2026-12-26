@@ -1,1 +1,11 @@
 resources: [../base, object-store.yaml]
+patches:
+  # A busy laptop answers probes late. With the defaults, Kubernetes restarted a healthy primary
+  # because its liveness probe timed out: a failover caused by the check, not by a failure.
+  - target: { kind: Cluster, name: db }
+    patch: |
+      - op: add
+        path: /spec/probes
+        value:
+          liveness: { timeoutSeconds: 15, periodSeconds: 15, failureThreshold: 4, isolationCheck: { enabled: true, requestTimeout: 5000, connectionTimeout: 5000 } }
+          readiness: { timeoutSeconds: 10 }
