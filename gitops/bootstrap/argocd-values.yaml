@@ -7,12 +7,12 @@ notifications: { enabled: false }
 applicationSet: { replicas: 0 }
 configs:
   params:
-    controller.status.processors: "4"
-    controller.operation.processors: "4"
-    reposerver.parallelism.limit: "3"
+    controller.status.processors: "2"
+    controller.operation.processors: "2"
+    reposerver.parallelism.limit: "2"
   cm:
-    timeout.reconciliation: 30s
-    timeout.reconciliation.jitter: 0s
+    # scripts/sync.sh asks for a refresh after each push; this is only the safety net.
+    timeout.reconciliation: 180s
     # Without this, sync waves do not wait for child applications to be healthy.
     resource.customizations.health.argoproj.io_Application: |
       hs = {status = "Progressing", message = ""}

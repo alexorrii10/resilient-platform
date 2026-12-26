@@ -1,5 +1,7 @@
 {{- range .Values.apps }}
-{{- if or (not .environments) (has $.Values.environment .environments) }}
+{{- $here := or (not .environments) (has $.Values.environment .environments) }}
+{{- $fits := or (not .heavy) (eq $.Values.profile "full") (has .name $.Values.extra) }}
+{{- if and $here $fits }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -24,6 +26,7 @@ spec:
         valueFiles:
           - $repo/gitops/platform/{{ .values }}/values.yaml
           - $repo/gitops/platform/{{ .values }}/values-{{ $.Values.environment }}.yaml
+          - $repo/gitops/platform/{{ .values }}/values-{{ $.Values.profile }}.yaml
     - repoURL: {{ required "repoURL is required" $.Values.repoURL }}
       targetRevision: {{ $.Values.revision }}
       ref: repo

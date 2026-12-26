@@ -44,6 +44,6 @@ scripts/sync.sh
 log "Argo CD and root application"
 helm upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.20.14 \
   -n argocd -f gitops/bootstrap/argocd-values.yaml --wait --timeout 5m >/dev/null
-sed "s#REPO_URL#$GIT_CLUSTER#" gitops/bootstrap/root-app.yaml | kubectl apply -f -
+root_app
 
 [ "${1:-}" = --no-wait ] || scripts/wait.sh

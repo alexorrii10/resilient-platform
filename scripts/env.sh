@@ -9,4 +9,8 @@ GIT_LOCAL=git://127.0.0.1:9418/platform.git
 GIT_CLUSTER=git://git-server.git-server.svc.cluster.local/platform.git
 API=http://127.0.0.1:8080
 NS=reservations
+PROFILE=${PROFILE:-full}
+EXTRA=${EXTRA:-[]}
 log() { printf '\033[1m[%s] %s\033[0m\n' "$(date +%H:%M:%S)" "$*" >&2; }
+root_app() { sed -e "s#REPO_URL#$GIT_CLUSTER#" -e "s#PROFILE#$PROFILE#" -e "s#EXTRA#$EXTRA#" gitops/bootstrap/root-app.yaml | kubectl apply -f -; }
+refresh() { kubectl -n argocd annotate applications --all argocd.argoproj.io/refresh=normal --overwrite >/dev/null 2>&1 || true; }

@@ -22,6 +22,8 @@ spec:
   template:
     metadata: { labels: { app.kubernetes.io/name: seaweedfs } }
     spec:
+      # Otherwise the Service called "s3" injects S3_PORT=tcp://..., which weed reads as a flag.
+      enableServiceLinks: false
       nodeSelector: { platform/tools: "true" }
       tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists }]
       securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000 }

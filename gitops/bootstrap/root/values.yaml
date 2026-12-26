@@ -2,6 +2,10 @@
 repoURL: ""
 revision: main
 environment: local
+# full: everything. lite: for computers with less than 8 cores or 32 GB (see README).
+profile: full
+# Applications to install even if the lite profile leaves them out, e.g. [chaos-mesh].
+extra: []
 
 # wave: order of installation. environments: where it is installed (all when missing).
 # selfHeal/prune default to true.
@@ -11,13 +15,13 @@ apps:
   - { name: cnpg, namespace: cnpg-system, wave: 0, chart: cloudnative-pg, repo: https://cloudnative-pg.github.io/charts, version: 0.30.0, values: cnpg }
   - { name: envoy-gateway, namespace: envoy-gateway-system, wave: 0, chart: gateway-helm, repo: docker.io/envoyproxy, version: v1.10.1, values: envoy-gateway }
   - { name: argo-rollouts, namespace: argo-rollouts, wave: 0, chart: argo-rollouts, repo: https://argoproj.github.io/argo-helm, version: 2.44.2, values: rollouts }
-  - { name: metrics-server, namespace: kube-system, wave: 0, chart: metrics-server, repo: https://kubernetes-sigs.github.io/metrics-server/, version: 3.14.0, values: metrics-server, environments: [local] }
+  - { name: metrics-server, namespace: kube-system, wave: 0, chart: metrics-server, repo: https://kubernetes-sigs.github.io/metrics-server/, version: 3.14.0, values: metrics-server, environments: [local], heavy: true }
   - { name: object-storage, namespace: object-storage, wave: 0, path: gitops/platform/object-storage, environments: [local] }
   - { name: barman-plugin, namespace: cnpg-system, wave: 1, chart: plugin-barman-cloud, repo: https://cloudnative-pg.github.io/charts, version: 0.9.0, values: barman }
   - { name: observability, namespace: monitoring, wave: 1, path: gitops/platform/observability }
-  - { name: loki, namespace: monitoring, wave: 1, chart: loki, repo: https://grafana-community.github.io/helm-charts, version: 22.8.0, values: loki }
-  - { name: alloy, namespace: monitoring, wave: 1, chart: alloy, repo: https://grafana.github.io/helm-charts, version: 1.17.0, values: alloy }
-  - { name: chaos-mesh, namespace: chaos-mesh, wave: 1, chart: chaos-mesh, repo: https://charts.chaos-mesh.org, version: 2.8.10, values: chaos-mesh, environments: [local] }
+  - { name: loki, namespace: monitoring, wave: 1, chart: loki, repo: https://grafana-community.github.io/helm-charts, version: 22.8.0, values: loki, heavy: true }
+  - { name: alloy, namespace: monitoring, wave: 1, chart: alloy, repo: https://grafana.github.io/helm-charts, version: 1.17.0, values: alloy, heavy: true }
+  - { name: chaos-mesh, namespace: chaos-mesh, wave: 1, chart: chaos-mesh, repo: https://charts.chaos-mesh.org, version: 2.8.10, values: chaos-mesh, environments: [local], heavy: true }
   - { name: gateway, namespace: envoy-gateway-system, wave: 1, path: gitops/platform/gateway }
   # No self-healing or pruning here, on purpose: if the database disappears, recreating it from
   # Git would produce an EMPTY one. See docs/decisiones/0004.
