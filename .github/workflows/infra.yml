@@ -1,0 +1,42 @@
+name: infra
+on:
+  pull_request: { paths: ["infra/azure/**"] }
+  workflow_dispatch:
+    inputs:
+      action: { type: choice, options: [apply, destroy], required: true }
+permissions: { contents: read, id-token: write }
+concurrency: { group: infra }
+env:
+  ARM_USE_OIDC: "true"
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_github_repository: ${{ github.repository }}
+  TF_VAR_budget_email: ${{ vars.BUDGET_EMAIL }}
+  TF_VAR_budget_start: ${{ vars.BUDGET_START }}
+  TF_VAR_authorized_ip_ranges: ${{ vars.AUTHORIZED_IP_RANGES }}
+  STATE: -backend-config=resource_group_name=rg-resilient-tfstate -backend-config=storage_account_name=${{ vars.TFSTATE_ACCOUNT }}
+defaults: { run: { working-directory: infra/azure } }
+jobs:
+  plan:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env: { ARM_CLIENT_ID: "${{ vars.AZURE_PLAN_CLIENT_ID }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: { terraform_version: 1.17.3 }
+      - run: terraform init -input=false $STATE
+      - run: terraform fmt -check && terraform validate
+      # Read-only identity, so it cannot take the state lock.
+      - run: terraform plan -input=false -lock=false -no-color | tee "$GITHUB_STEP_SUMMARY"
+  apply:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    environment: production # requires your approval: Settings > Environments > Required reviewers
+    env: { ARM_CLIENT_ID: "${{ vars.AZURE_APPLY_CLIENT_ID }}", ACTION: "${{ inputs.action }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: { terraform_version: 1.17.3 }
+      - run: terraform init -input=false $STATE
+      - run: terraform "$ACTION" -input=false -auto-approve

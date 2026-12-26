@@ -1,0 +1,10 @@
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata: { name: db-backups }
+spec:
+  retentionPolicy: 7d
+  configuration:
+    destinationPath: https://BACKUP_ACCOUNT.blob.core.windows.net/backups/
+    azureCredentials: { inheritFromAzureAD: true }
+    wal: { compression: gzip }
+    data: { compression: gzip }

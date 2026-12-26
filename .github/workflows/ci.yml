@@ -1,0 +1,77 @@
+name: ci
+on:
+  pull_request:
+  push: { branches: [main] }
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { file: [test_reservations.py, test_operations.py] }
+    services:
+      postgres:
+        image: postgres:18.7
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["55432:5432"]
+        options: --health-cmd "pg_isready" --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14", cache: pip, cache-dependency-path: app/api/requirements-dev.txt }
+      - run: pip install -r app/api/requirements-dev.txt
+      - run: pytest -q tests/${{ matrix.file }}
+        working-directory: app/api
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.14", cache: pip, cache-dependency-path: app/api/requirements-dev.txt }
+      - run: pip install -r app/api/requirements-dev.txt
+      - run: ruff check app tests && ruff format --check app tests
+      - run: shellcheck -x -S warning scripts/*.sh tests/chaos/run.sh tests/chaos/verify.sh tests/chaos/07-restore.sh infra/azure/*.sh
+      - run: for d in gitops/apps/reservations/* gitops/platform/database/*; do kubectl kustomize "$d" >/dev/null || exit 1; done
+  images:
+    needs: [test, lint]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: { contents: read, packages: write }
+    strategy:
+      matrix: { target: [api, notifier, migrations] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          build-args: APP_VERSION=${{ github.sha }}
+          tags: ghcr.io/${{ github.repository_owner }}/reservations-${{ matrix.target }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,scope=${{ matrix.target }},mode=max
+  # Proposes the new version instead of applying it: Git stays the only way into the cluster.
+  propose:
+    if: github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'Deploy ')
+    needs: images
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, pull-requests: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env: { GH_TOKEN: "${{ github.token }}", OWNER: "${{ github.repository_owner }}", SHA: "${{ github.sha }}" }
+        run: |
+          file=gitops/apps/reservations/azure/kustomization.yaml
+          sed -i -E "s#ghcr.io/[^/]+/#ghcr.io/$OWNER/#; s#newTag: [^ }]+#newTag: $SHA#" "$file"
+          git diff --quiet && exit 0
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git switch -c "deploy/$SHA" && git commit -am "Deploy $SHA" && git push origin "deploy/$SHA"
+          gh pr create --title "Deploy ${SHA::7}" --body "Changes the image version. Argo CD applies it as a canary after merging."

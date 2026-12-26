@@ -2,7 +2,6 @@ import asyncio
 import time
 
 import psycopg
-
 from test_reservations import RESOURCE, body
 
 DEAD_DATABASE = "postgresql://x:x@127.0.0.1:1/x"

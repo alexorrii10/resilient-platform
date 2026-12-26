@@ -1,0 +1,5 @@
+resources: [../base]
+images:
+  - { name: reservations-api, newName: ghcr.io/OWNER/reservations-api, newTag: SHA }
+  - { name: reservations-notifier, newName: ghcr.io/OWNER/reservations-notifier, newTag: SHA }
+  - { name: reservations-migrations, newName: ghcr.io/OWNER/reservations-migrations, newTag: SHA }

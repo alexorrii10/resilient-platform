@@ -1,0 +1,14 @@
+# BACKUP_ACCOUNT and DATABASE_CLIENT_ID are filled in by infra/azure/configure.sh. Neither is secret.
+resources: [../base, object-store.yaml]
+patches:
+  - target: { kind: Cluster, name: db }
+    patch: |
+      - op: add
+        path: /spec/serviceAccountTemplate
+        value: { metadata: { annotations: { azure.workload.identity/client-id: DATABASE_CLIENT_ID } } }
+      - op: add
+        path: /spec/inheritedMetadata
+        value: { labels: { azure.workload.identity/use: "true" } }
+      - op: add
+        path: /spec/storage/storageClass
+        value: managed-csi
