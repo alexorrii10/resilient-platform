@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Waits until every application is synced and healthy and the API answers.
 . "$(dirname "$0")/env.sh"
-deadline=$((SECONDS + ${TIMEOUT:-900})); last=""
+deadline=$((SECONDS + ${TIMEOUT:-$([ "$PROFILE" = lite ] && echo 3600 || echo 900)})); last=""
 while :; do
   state=$(kubectl -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{"="}{.status.sync.status}{"/"}{.status.health.status}{"\n"}{end}' 2>/dev/null || true)
   pending=$(grep -v '=Synced/Healthy$' <<<"$state" | tr '\n' ' ' || true)
