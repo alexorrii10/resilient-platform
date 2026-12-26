@@ -8,3 +8,6 @@ chaosDaemon:
   resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 256Mi } }
 dashboard: { create: false }
 dnsServer: { create: false }
+# cert-manager issues the certificate. By default the chart creates a new one on every render, and
+# Argo CD would see a difference forever.
+webhook: { certManager: { enabled: true } }
