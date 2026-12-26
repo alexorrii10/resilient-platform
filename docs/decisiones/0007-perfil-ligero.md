@@ -24,4 +24,14 @@ En un MacBook Pro de 2017 (2 núcleos, 16 GB) la plataforma completa agotaba la 
 - Las latencias medidas en `lite` reflejan el portátil, no el diseño. Hay que repetirlas en un equipo mayor.
 - Probé a añadir solo Chaos Mesh al perfil `lite` y no cupo: el API server subió a 1,9 GB, la carga llegó a 42 con 4 hilos y `controller-manager`, Argo Rollouts y el operador de PostgreSQL perdieron su lease y se reiniciaron en bucle. Mientras tanto nadie repuso una réplica borrada. Las mediciones de ese rato se descartaron.
 - Durante los experimentos se pausa Argo CD, salvo en el 6 y el 7, que lo necesitan.
-- Con 4 nodos, la instalación desde cero no terminaba. El API server respondía tarde, las sondas de 1 segundo fallaban, los operadores se reiniciaban y, al arrancar, lo cargaban aún más. Por eso `lite` instala los componentes de uno en uno, limita las peticiones de Argo CD, da más margen a las sondas y desactiva la elección de líder donde solo hay una copia.
+- `lite` instala los componentes de uno en uno, limita las peticiones de Argo CD, da más margen a las sondas y desactiva la elección de líder donde solo hay una copia. Así un API server lento no provoca reinicios en cadena.
+
+## Un error de diagnóstico que conviene contar
+
+Reduje de 4 a 3 nodos porque la instalación desde cero no terminaba, y culpé al tamaño. La causa principal era otra: el kernel de la máquina virtual había marcado como inestable su reloj rápido (TSC) y usaba HPET. Leer la hora pasó a costar unos 31.500 ns, y Kubernetes lo hace sin parar.
+
+- **Cómo se ve:** `cat /sys/devices/system/clocksource/clocksource0/current_clocksource` devuelve `hpet`, y `dmesg` dice `Marking TSC unstable`.
+- **Cómo se arregla:** arrancar la máquina virtual con `tsc=reliable`.
+- **Qué queda sin saber:** no he vuelto a probar `lite` con 4 nodos y el reloj bien. Quizá funcione.
+
+Las mediciones hechas con el reloj lento se descartaron.
