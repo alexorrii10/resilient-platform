@@ -6,3 +6,8 @@ prometheus: { prometheusSpec: { scrapeInterval: 10s, evaluationInterval: 10s, re
 prometheusOperator:
   livenessProbe: { timeoutSeconds: 10, failureThreshold: 6 }
   readinessProbe: { timeoutSeconds: 5 }
+# Each scrape makes a kubelet walk through every container, and there are four of them.
+kubelet: { serviceMonitor: { interval: 60s, probes: false } }
+# Same as above: one second is not enough to answer while everything starts.
+kube-state-metrics:
+  livenessProbe: { timeoutSeconds: 10, failureThreshold: 6 }
