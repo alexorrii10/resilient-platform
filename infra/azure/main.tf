@@ -83,6 +83,9 @@ resource "azurerm_kubernetes_cluster" "main" {
     upgrade_settings { max_surge = "1" }
   }
 
+  # Fixed nodes: automatic provisioning would hide the cost and the node-failure test.
+  node_provisioning_profile { mode = "Manual" }
+
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.cluster.id]
