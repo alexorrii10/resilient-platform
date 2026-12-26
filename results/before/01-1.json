@@ -1,0 +1,1 @@
+{"experiment": 1, "repetition": 1, "title": "Delete one API Pod", "rate_per_second": 10, "requests_after_failure": 412, "failed_requests": 0, "failed_before_injection": 0, "first_error_s": null, "last_error_s": null, "read_p95_ms_before": 87, "read_p95_ms_after": 335, "confirmed": 82, "stored": 82, "lost": 0, "unconfirmed": 0}

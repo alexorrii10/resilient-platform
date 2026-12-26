@@ -1,0 +1,3 @@
+# A single copy has nobody to compete with. On a slow computer, election only makes it lose the lease
+# and restart, exactly when an experiment needs it.
+config: { envoyGateway: { provider: { type: Kubernetes, kubernetes: { leaderElection: { disable: true } } } } }
