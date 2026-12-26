@@ -17,9 +17,9 @@ pids=()
 for t in api notifier migrations; do
   docker-buildx build -q --load --provenance=false --build-arg APP_VERSION="$tag" --target "$t" -t "reservations-$t:$tag" app & pids+=($!)
 done
-docker-buildx build -q --load --provenance=false -t git-server:1.0.0 infra/local/git-server & pids+=($!)
+docker-buildx build -q --load --provenance=false -t git-server:1.1.0 infra/local/git-server & pids+=($!)
 for p in "${pids[@]}"; do wait "$p"; done
-kind load docker-image --name "$CLUSTER" git-server:1.0.0 "reservations-api:$tag" "reservations-notifier:$tag" "reservations-migrations:$tag"
+kind load docker-image --name "$CLUSTER" git-server:1.1.0 "reservations-api:$tag" "reservations-notifier:$tag" "reservations-migrations:$tag"
 
 log "namespaces and generated credentials"
 for ns in argocd git-server object-storage monitoring "$NS"; do
