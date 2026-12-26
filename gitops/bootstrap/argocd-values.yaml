@@ -22,6 +22,6 @@ configs:
       end
       return hs
 controller: { resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 768Mi } } }
-repoServer: { resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } } }
+repoServer: { livenessProbe: { timeoutSeconds: 10, failureThreshold: 5 }, readinessProbe: { timeoutSeconds: 5 }, resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } } }
 server: { resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } } }
 redis: { resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } } }

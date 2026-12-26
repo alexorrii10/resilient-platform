@@ -11,6 +11,10 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: {{ .wave | quote }}
+  {{- if ne (toString .prune) "false" }}
+  # Removing the application from Git also removes what it installed. Never for the database.
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+  {{- end }}
 spec:
   project: default
   destination:
