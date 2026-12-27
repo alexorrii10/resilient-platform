@@ -19,6 +19,12 @@ def database_url():
     name = f"test_{uuid.uuid4().hex[:12]}"
     with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
         conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+        # Like CloudNativePG: nobody may connect without an explicit permission.
+        conn.execute(
+            sql.SQL("REVOKE CONNECT ON DATABASE {} FROM PUBLIC").format(
+                sql.Identifier(name)
+            )
+        )
     url = ADMIN_URL.rsplit("/", 1)[0] + "/" + name
     migrate(url)
     yield url
