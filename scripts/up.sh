@@ -9,7 +9,8 @@ if ! kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
   config=infra/local/kind.yaml; [ "$PROFILE" = lite ] && config=infra/local/kind-lite.yaml
   kind create cluster --config "${KIND_CONFIG:-$config}" --wait 120s
 fi
-# The default (128) is too low for this many controllers.
+# The default (128) is too low for this many controllers: kube-proxy dies with "too many open files".
+# It goes back to 128 when Docker restarts: run `make up` again after restarting the computer.
 docker exec "$CLUSTER-control-plane" sysctl -qw fs.inotify.max_user_instances=1024
 
 tag=$(sed -nE 's/.*name: reservations-api, newTag: "?([^" }]+).*/\1/p' gitops/apps/reservations/local/kustomization.yaml)

@@ -50,7 +50,7 @@ Measured on a **2017 laptop with 2 cores**, with three Kubernetes nodes inside o
 
 The 300 ms objective breaks between 40 and 60. Nothing fails after that, it gets slow, and the autoscaler goes from 3 to 6 Pods. One run per step.
 
-The method, the raw definition of each metric and the earlier (worse) measurements are in [results](results/README.md). The best story is [why the API took longer to recover than PostgreSQL](docs/informes/2026-12-26-relevo-de-la-primaria.md).
+The method, the raw definition of each metric and the earlier (worse) measurements are in [results](results/README.md). The best stories are [why the API took longer to recover than PostgreSQL](docs/informes/2026-12-26-relevo-de-la-primaria.md) and [the restore that ended healthy and empty](docs/informes/2026-12-27-restauracion-vacia.md) (in Spanish).
 
 ## Try it
 
@@ -76,7 +76,7 @@ They are written in Spanish.
 | [Overlaps live in PostgreSQL](docs/decisiones/0001-solapamientos-en-postgresql.md) | An exclusion constraint, not a check in the code, makes double booking impossible |
 | [Synchronous replication](docs/decisiones/0002-replicacion-sincrona.md) | We prefer refusing a reservation to confirming one that could be lost |
 | [30 s to abandon a dead node](docs/decisiones/0003-tolerancia-a-nodos-caidos.md) | The default is 5 minutes |
-| [The database does not self-heal from Git](docs/decisiones/0004-la-base-de-datos-no-se-autocorrige.md) | A mistaken commit must not delete it |
+| [The database is never created automatically](docs/decisiones/0004-la-base-de-datos-no-se-autocorrige.md) | Argo CD recreated it empty and everything looked healthy |
 | [Schema changes in two steps](docs/decisiones/0005-cambios-de-esquema.md) | Two versions always run together during a release |
 | [The API survives the failover](docs/decisiones/0008-la-api-sobrevive-al-relevo.md) | A readiness probe that checks the database turned a partial failure into a total one |
 
@@ -98,10 +98,11 @@ That is about 12 USD a day. Leaving it on for two weeks would cost about 163 USD
 
 ## Limitations
 
+- `make up` from scratch takes 20 to 40 minutes in `lite`. The last clean installation needed a fix and a second run to finish; after that fix, a complete one in a single run has not been measured yet.
 - The nodes share one computer and one disk. Stopping a node is real; losing a data centre is not tested.
 - Three repetitions show whether something works, not how often it would fail in a year.
 - Load runs for 20 s before each failure, not the 5 minutes the test plan asked for, and the measuring window is 50–170 s.
 - In `lite`, Argo CD is paused during the experiments that do not need it, to leave memory to what is being measured.
 - The local Git server has no authentication. It is published only on `127.0.0.1`.
 - The database depends on the Kubernetes API server. The primary shuts itself down if it cannot renew its lease for about 10 s, so that there are never two. With a single, busy API server that [replaced a healthy primary](docs/informes/2026-12-27-relevo-de-una-primaria-sana.md).
-- There are no traces, and the CI workflows have never run on GitHub.
+- There are no traces.
