@@ -36,6 +36,20 @@ Measured on a **2017 laptop with 2 cores**, with three Kubernetes nodes inside o
 | 8. Schema change with two versions running | 0 errors | 0/302 failed, 0 lost | 0/306 failed, 0 lost | 0/300 failed, 0 lost |
 <!-- /RESULTS -->
 
+**A total disaster can lose up to about 5 minutes of reservations.** The three runs of experiment 7 archive the last change just before the destruction. Without that help, the 20 reservations written seconds earlier were [lost](results/loss/restore-without-last-wal.json): PostgreSQL archives a segment when it fills up or every 5 minutes. "0 lost" holds while one instance survives, not when all of them and their disks disappear. The restored database had only a few hundred rows; a real one takes longer.
+
+**Limit of the laptop**, with k6 running on it too, 45 s per step:
+
+| Requests per second | Failed | Median | p95 |
+|---|---|---|---|
+| 20 | 0 of 880 | 15 ms | 49 ms |
+| 40 | 0 of 1785 | 14 ms | 121 ms |
+| 60 | 0 of 2620 | 20 ms | **988 ms** |
+| 80 | 0 of 3514 | 42 ms | **910 ms** |
+| 100 | 0 of 4359 | 80 ms | **1060 ms** |
+
+The 300 ms objective breaks between 40 and 60. Nothing fails after that, it gets slow, and the autoscaler goes from 3 to 6 Pods. One run per step.
+
 The method, the raw definition of each metric and the earlier (worse) measurements are in [results](results/README.md). The best story is [why the API took longer to recover than PostgreSQL](docs/informes/2026-12-26-relevo-de-la-primaria.md).
 
 ## Try it

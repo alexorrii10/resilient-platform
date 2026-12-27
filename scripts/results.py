@@ -64,7 +64,7 @@ def table(data):
     rows = ["| Failure | Objective | Run 1 | Run 2 | Run 3 |", "|---|---|---|---|---|"]
     for n, (name, goal) in OBJECTIVES.items():
         if n in data:
-            runs = {r["repetition"]: r for r in data[n]}
+            runs = {int(r["repetition"]): r for r in data[n]}
             rows.append(
                 f"| {n}. {name} | {goal} | "
                 + " | ".join(cell(runs.get(i)) for i in (1, 2, 3))

@@ -51,6 +51,8 @@ Con los arreglos se hicieron tres repeticiones seguidas. Cada una restauró desd
 
 Es una base de datos de unos cientos de filas. **El tiempo crece con el tamaño**, así que estos segundos no sirven para prometer nada con datos reales.
 
+**Lo que se pierde en un desastre real.** Las tres repeticiones archivaban el último cambio justo antes de borrar. Se hizo una cuarta sin esa ayuda: de 428 reservas volvieron 408. **Se perdieron las 20 escritas segundos antes.** PostgreSQL archiva cada 5 minutos como máximo (`archive_timeout`), y esa es la pérdida que hay que prometer si desaparecen a la vez las tres instancias y sus discos. Reducirla exige una réplica en otro sitio o un `archive_timeout` más corto, que ocupa más espacio.
+
 Hubo tres intentos previos que no cuentan, y cada uno enseñó algo:
 
 1. **La API no podía conectarse** tras integrar los permisos mínimos. CloudNativePG quita a todos el permiso `CONNECT` y el PostgreSQL de las pruebas no. Las pruebas imitan ahora al clúster.

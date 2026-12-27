@@ -60,4 +60,4 @@ Y
 )
 kubectl -n "$NS" wait --for=jsonpath='{.status.phase}'=completed "$backup" --timeout=300s >/dev/null || log "WARNING: the restored database has no base backup yet"
 same=false; [ "$before" = "$after" ] && same=true
-printf '{"experiment":7,"repetition":%s,"before":"%s","after":"%s","same_data":%s,"database_s":%s,"reads_s":%s,"writes_s":%s}\n' "$rep" "$before" "$after" "$same" "$database" "$reads" "$writes" | tee "$out/restore.json"
+printf '{"experiment":7,"repetition":"%s","before":"%s","after":"%s","same_data":%s,"database_s":%s,"reads_s":%s,"writes_s":%s}\n' "$rep" "$before" "$after" "$same" "$database" "$reads" "$writes" | tee "$out/restore.json"
