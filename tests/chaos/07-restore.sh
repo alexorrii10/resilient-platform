@@ -12,6 +12,8 @@ to=db-$(date +%Y%m%d%H%M%S)
 
 before="unknown"
 if [ -z "${FROM:-}" ]; then
+  # Never destroy something that cannot be brought back.
+  [ "$(kubectl -n "$NS" get cluster db -o jsonpath='{.status.conditions[?(@.type=="LastBackupSucceeded")].status}{.status.conditions[?(@.type=="ContinuousArchiving")].status}')" = TrueTrue ] || { log "refusing: $from has no finished base backup"; exit 1; }
   log "writing 20 rows just before the disaster"
   sql "INSERT INTO reservations (resource_id, customer_name, starts_at, ends_at) SELECT '00000000-0000-4000-9000-000000000001', 'restore-test', t + n * interval '30 min', t + (n + 1) * interval '30 min' FROM (SELECT date_trunc('hour', now()) + interval '10 years' + floor(random() * 9000) * interval '1 day' AS t) base, generate_series(1, 20) n"
   # SWITCH_WAL=0 measures the loss when the last WAL segment had not been archived yet.
@@ -41,7 +43,10 @@ until curl -fsS -m 3 -o /dev/null "$API/availability?business_id=00000000-0000-4
 reads=$((SECONDS - start)); log "reads restored after $reads s"
 day=$(printf '20%02d-0%d-1%d' $((RANDOM % 40 + 50)) $((RANDOM % 9 + 1)) $((RANDOM % 10)))
 body='{"resource_id":"00000000-0000-4000-9000-000000000002","customer_name":"after restore","starts_at":"'$day'T10:00:00Z","ends_at":"'$day'T10:30:00Z"}'
-post() { curl -s -m 6 -o /dev/null -w '%{http_code}' -X POST "$API/reservations" -H 'content-type: application/json' -d "$body" || true; }
+# A write can be stored and still time out: with one instance, nobody confirms it. Repeating it is safe
+# only with the same key.
+key=restore-$(date +%s)
+post() { curl -s -m 6 -o /dev/null -w '%{http_code}' -X POST "$API/reservations" -H "idempotency-key: $key" -H 'content-type: application/json' -d "$body" || true; }
 until code=$(post); [ "$code" = 201 ]; do [ $((SECONDS - start)) -lt 600 ] || { log "writes answer $code"; exit 1; }; sleep 2; done
 writes=$((SECONDS - start)); log "writes restored after $writes s"
 after=$(fingerprint)

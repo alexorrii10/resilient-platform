@@ -15,13 +15,17 @@ OBJECTIVES = {
         "Release that fails 20 % of requests",
         "rolled back alone in < 5 min",
     ),
+    7: (
+        "Whole database destroyed, restored from the backup",
+        "back in < 30 min, same data",
+    ),
     8: ("Schema change with two versions running", "0 errors"),
 }
 
 
 def load(folder):
     found = {}
-    for path in sorted(folder.glob("*.json")) + sorted(folder.glob("*/result.json")):
+    for path in sorted(folder.glob("*.json")) + sorted(folder.glob("*/res*.json")):
         text = path.read_text().strip()
         if not text:
             continue
@@ -37,6 +41,10 @@ def load(folder):
 def cell(r):
     if r is None:
         return "not run"
+    if r["experiment"] == 7:
+        data = "same data" if r["same_data"] else "DATA DIFFERS"
+        rows = r["after"].split("|")[0]
+        return f"reads back in {r['reads_s']} s, writes in {r['writes_s']} s, {data} ({rows} rows)"
     parts = [f"{r['failed_requests']}/{r['requests_after_failure']} failed"]
     if r["last_error_s"] is not None:
         parts.append(f"last error at {r['last_error_s']} s")
