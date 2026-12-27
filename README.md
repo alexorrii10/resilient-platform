@@ -106,3 +106,4 @@ That is about 12 USD a day. Leaving it on for two weeks would cost about 163 USD
 - The local Git server has no authentication. It is published only on `127.0.0.1`.
 - The database depends on the Kubernetes API server. The primary shuts itself down if it cannot renew its lease for about 10 s, so that there are never two. With a single, busy API server that [replaced a healthy primary](docs/informes/2026-12-27-relevo-de-una-primaria-sana.md).
 - There are no traces.
+- On GitHub, the pipeline tests, scans, publishes and signs the images. Proposing the deployment is written but switched off, because there is no Azure cluster to deploy to.
