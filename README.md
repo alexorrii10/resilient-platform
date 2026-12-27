@@ -2,7 +2,11 @@
 
 A small reservations API and, above all, the platform around it: it survives losing a Pod, a node or the primary database, and rolls back a bad release by itself. Every claim below comes with the script that measures it.
 
-It is the first of three connected projects. The second one, `secure-platform`, attacks and hardens this platform. The third one, `realtime-data-pipeline`, turns changes like these into analytics.
+It is the first of three connected projects. The second one, [secure-platform](https://github.com/alexorrii10/secure-platform), attacks and hardens this platform. The third one, [realtime-data-pipeline](https://github.com/alexorrii10/realtime-data-pipeline), turns changes like these into analytics.
+
+[![Demo video](docs/img/demo.png)](docs/demo.mp4)
+
+*Video (51 s, in Spanish), with clients booking all the time: a faulty release withdraws itself, then the primary database is deleted. No confirmed booking is lost. Of 3,405 requests, 237 failed: 198 with 503 while the database changed over, 30 with 500 from the faulty release, 7 when the laptop froze for a few seconds before the release, and 2 booking conflicts. Long waits are shortened; the clock in the corner is the real one. The last sentence was reworded after recording, because it blamed all 237 on the first two causes.*
 
 ```mermaid
 flowchart LR
