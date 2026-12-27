@@ -38,3 +38,23 @@ No se detectó antes porque la decisión 0004 se escribió leyendo la documentac
 | La restauración comprueba que el clúster nació de una copia, que las tablas existen y que los datos coinciden | Lo detecta antes | Sí |
 | Se hace una copia base nada más restaurar: el archivo nuevo empieza sin ninguna | Reduce el impacto del siguiente desastre | Sí |
 | Alerta si la tabla de reservas queda vacía | Lo detecta antes | No |
+
+## La prueba repetida
+
+Con los arreglos se hicieron tres repeticiones seguidas. Cada una restauró desde el archivo que había dejado la anterior.
+
+| | Rep. 1 | Rep. 2 | Rep. 3 |
+|---|---|---|---|
+| Lecturas recuperadas | 78 s | 79 s | 77 s |
+| Escrituras recuperadas | 87 s | 87 s | 85 s |
+| Mismos datos que antes | Sí, 368 filas | Sí, 388 filas | Sí, 408 filas |
+
+Es una base de datos de unos cientos de filas. **El tiempo crece con el tamaño**, así que estos segundos no sirven para prometer nada con datos reales.
+
+Hubo tres intentos previos que no cuentan, y cada uno enseñó algo:
+
+1. **La API no podía conectarse** tras integrar los permisos mínimos. CloudNativePG quita a todos el permiso `CONNECT` y el PostgreSQL de las pruebas no. Las pruebas imitan ahora al clúster.
+2. **La comprobación de escritura tenía mal las comillas.** Los datos habían vuelto, pero no se midió la escritura.
+3. **La primera escritura recibió `409`.** Se había guardado, pero la API no la confirmó porque aún no había réplica, y la prueba la repitió sin `Idempotency-Key`. La plataforma actuó bien y el cliente mal.
+
+El tercer intento terminó antes de hacer la copia base nueva. Desde entonces el guion se niega a borrar una base de datos sin copia terminada.

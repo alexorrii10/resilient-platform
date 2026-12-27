@@ -32,6 +32,7 @@ Measured on a **2017 laptop with 2 cores**, with three Kubernetes nodes inside o
 | 4. +300 ms to the database | no outage | 0/499 failed, read p95 87 → 2425 ms, 0 lost | 0/513 failed, read p95 57 → 2325 ms, 0 lost | 0/519 failed, read p95 67 → 2321 ms, 0 lost |
 | 5. Network to the database cut for 30 s | recovers alone, 0 lost | 281/481 failed, last error at 37 s, 0 lost | 303/496 failed, last error at 37 s, 0 lost | 300/487 failed, last error at 35 s, 0 lost |
 | 6. Release that fails 20 % of requests | rolled back alone in < 5 min | 30/1508 failed, last error at 127 s, rolled back in 113 s, 0 lost | 26/1509 failed, last error at 114 s, rolled back in 115 s, 0 lost | 36/1494 failed, last error at 112 s, rolled back in 113 s, 0 lost |
+| 7. Whole database destroyed, restored from the backup | back in < 30 min, same data | reads back in 78 s, writes in 87 s, same data (368 rows) | reads back in 79 s, writes in 87 s, same data (388 rows) | reads back in 77 s, writes in 85 s, same data (408 rows) |
 | 8. Schema change with two versions running | 0 errors | 0/302 failed, 0 lost | 0/306 failed, 0 lost | 0/300 failed, 0 lost |
 <!-- /RESULTS -->
 
