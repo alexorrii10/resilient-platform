@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by the other scripts. Everything stays inside this folder: your ~/.kube is not touched.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
