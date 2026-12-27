@@ -16,5 +16,5 @@ root_app() { sed -e "s#REPO_URL#$GIT_CLUSTER#" -e "s#PROFILE#$PROFILE#" -e "s#EX
 refresh() { kubectl -n argocd annotate applications --all argocd.argoproj.io/refresh=normal --overwrite >/dev/null 2>&1 || true; }
 # Asks Argo CD to apply one application now: sync_app <name> [commit]
 sync_app() {
-  kubectl -n argocd patch application "$1" --type merge -p "{\"operation\":{\"initiatedBy\":{\"username\":\"make\"},\"retry\":{\"limit\":10},\"sync\":{\"revision\":\"${2:-main}\",\"revisions\":[\"${2:-main}\"],\"sourcePositions\":[1],\"syncOptions\":[\"CreateNamespace=true\",\"ServerSideApply=true\",\"SkipDryRunOnMissingResource=true\"]}}}" >/dev/null
+  kubectl -n argocd patch application "$1" --type merge -p "{\"operation\":{\"initiatedBy\":{\"username\":\"make\"},\"retry\":{\"limit\":10},\"sync\":{\"revision\":\"${2:-main}\",\"revisions\":[\"${2:-main}\"],\"syncOptions\":[\"CreateNamespace=true\",\"ServerSideApply=true\",\"SkipDryRunOnMissingResource=true\"]}}}" >/dev/null
 }

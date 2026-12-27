@@ -40,15 +40,19 @@ sync_app reservations "$commit" # migrations newer than the backup
 until curl -fsS -m 3 -o /dev/null "$API/availability?business_id=00000000-0000-4000-8000-000000000001&day=2027-03-01" 2>/dev/null; do [ $((SECONDS - start)) -lt 1800 ] || exit 1; sleep 1; done
 reads=$((SECONDS - start)); log "reads restored after $reads s"
 day=$(printf '20%02d-0%d-1%d' $((RANDOM % 40 + 50)) $((RANDOM % 9 + 1)) $((RANDOM % 10)))
-until [ "$(curl -s -m 6 -o /dev/null -w '%{http_code}' -X POST "$API/reservations" -H 'content-type: application/json' -d "{\"resource_id\":\"00000000-0000-4000-9000-000000000002\",\"customer_name\":\"after restore\",\"starts_at\":\"${day}T10:00:00Z\",\"ends_at\":\"${day}T10:30:00Z\"}")" = 201 ]; do [ $((SECONDS - start)) -lt 1800 ] || exit 1; sleep 2; done
+body='{"resource_id":"00000000-0000-4000-9000-000000000002","customer_name":"after restore","starts_at":"'$day'T10:00:00Z","ends_at":"'$day'T10:30:00Z"}'
+post() { curl -s -m 6 -o /dev/null -w '%{http_code}' -X POST "$API/reservations" -H 'content-type: application/json' -d "$body" || true; }
+until code=$(post); [ "$code" = 201 ]; do [ $((SECONDS - start)) -lt 600 ] || { log "writes answer $code"; exit 1; }; sleep 2; done
 writes=$((SECONDS - start)); log "writes restored after $writes s"
 after=$(fingerprint)
 # The new archive has no base copy yet: without one, the next disaster could not be recovered.
-kubectl -n "$NS" create -f - >/dev/null <<Y
+backup=$(kubectl -n "$NS" create -o name -f - <<Y
 apiVersion: postgresql.cnpg.io/v1
 kind: Backup
 metadata: { generateName: db-after-restore- }
 spec: { cluster: { name: db }, method: plugin, pluginConfiguration: { name: barman-cloud.cloudnative-pg.io } }
 Y
+)
+kubectl -n "$NS" wait --for=jsonpath='{.status.phase}'=completed "$backup" --timeout=300s >/dev/null || log "WARNING: the restored database has no base backup yet"
 same=false; [ "$before" = "$after" ] && same=true
 printf '{"experiment":7,"repetition":%s,"before":"%s","after":"%s","same_data":%s,"database_s":%s,"reads_s":%s,"writes_s":%s}\n' "$rep" "$before" "$after" "$same" "$database" "$reads" "$writes" | tee "$out/restore.json"
